@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nepali Barakhari Learning Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#fff8ef; --card:#ffffff; --ink:#2b2140; --muted:#7a6f8f; --acc:#e4572e; --acc2:#17a398; --acc3:#ffb627; --good:#2e9d4f; --bad:#d64545; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Noto Sans Devanagari', system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:1.2rem; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; background:var(--acc); color:#fff; }
+  header h1 { font-size:1.7rem; margin:0; }
+  #stars { font-weight:700; background:rgba(255,255,255,.2); padding:4px 10px; border-radius:99px; }
+  nav { display:flex; flex-wrap:wrap; gap:8px; padding:12px; justify-content:center; }
+  nav button { border:none; border-radius:99px; padding:14px 28px; font-size:1.25rem; font:inherit; cursor:pointer; background:#fff; color:var(--ink); box-shadow:0 2px 0 #e6dcc9; }
+  nav button.active { background:var(--acc2); color:#fff; }
+  main { max-width:1280px; margin:0 auto; padding:8px 24px 60px; }
+  section { display:none; }
+  section.show { display:block; }
+  h2 { font-size:1.05rem; margin:14px 4px 8px; color:var(--acc2); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:16px; }
+  .card { background:var(--card); border:none; border-radius:16px; padding:12px 8px; cursor:pointer; box-shadow:0 3px 0 #eadfcb; font:inherit; color:var(--ink); display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .card:active { transform:translateY(2px); box-shadow:0 1px 0 #eadfcb; }
+  .big { font-size:3.2rem; line-height:1.2; }
+  .rom { font-size:1.05rem; color:var(--muted); font-family:system-ui,sans-serif; }
+  .ex { font-size:1.3rem; margin-top:4px; }
+  .en { font-size:1.05rem; color:var(--muted); font-family:system-ui,sans-serif; }
+  .chooser { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .chooser button { font:inherit; font-size:1.8rem; width:68px; height:68px; border-radius:12px; border:2px solid #eadfcb; background:#fff; cursor:pointer; }
+  .chooser button.sel { background:var(--acc3); border-color:var(--acc3); }
+  .bara { margin-top:14px; }
+  .bara .card .big { font-size:2.8rem; }
+  .panel { background:var(--card); border-radius:18px; padding:18px; box-shadow:0 3px 0 #eadfcb; text-align:center; }
+  .slots { display:flex; gap:10px; justify-content:center; margin:14px 0; flex-wrap:wrap; }
+  .slot { font-family:inherit; min-width:110px; height:110px; border-radius:14px; border:3px dashed #cdbfa6; display:flex; align-items:center; justify-content:center; font-size:3.4rem; cursor:pointer; background:#fffdf8; }
+  .slot.filled { border-style:solid; border-color:var(--acc2); background:#e8f8f6; }
+  .slot.speaking { background:#ffd54a; border-style:solid; border-color:var(--acc); transform:scale(1.12); box-shadow:0 0 0 8px rgba(255,182,39,.5); }
+  .bank { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .tile { position:relative; font:inherit; font-size:2.8rem; padding:16px 30px; border-radius:14px; border:none; background:var(--acc3); color:var(--ink); cursor:pointer; box-shadow:0 3px 0 #d99d1a; }
+  .tile:disabled { opacity:.25; cursor:default; }
+  .num { position:absolute; top:-14px; left:-14px; min-width:44px; height:44px; padding:0 8px; border-radius:99px; background:var(--acc); color:#fff; font-family:system-ui,sans-serif; font-size:1.5rem; font-weight:700; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 0 #a63d1e; }
+  .emoji { font-size:6rem; }
+  .btn { font:inherit; font-size:1.25rem; border:none; border-radius:12px; padding:16px 30px; background:var(--acc2); color:#fff; cursor:pointer; margin:4px; }
+  .btn.alt { background:#cfc6dd; color:var(--ink); }
+  .msg { min-height:28px; margin-top:12px; font-weight:700; }
+  .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
+  .opts { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:14px; }
+  .opts button { position:relative; font:inherit; font-size:3.4rem; padding:26px; border-radius:16px; border:2px solid #eadfcb; background:#fff; cursor:pointer; }
+  .opts button.right { background:#d9f2e2; border-color:var(--good); }
+  .opts button.wrong { background:#f8dada; border-color:var(--bad); }
+  .prompt { font-size:4rem; font-family:system-ui,sans-serif; font-weight:700; color:var(--acc); }
+  .hint { color:var(--muted); font-size:1.15rem; margin-top:6px; }
+  .hidden { display:none !important; }
+  #qletters .panel { position:relative; border-left:18px solid transparent; border-right:18px solid transparent; }
+  #qletters.side-left .panel { border-left-color:var(--acc2); animation:flashL .8s ease-in-out infinite; }
+  #qletters.side-right .panel { border-right-color:var(--acc); animation:flashR .8s ease-in-out infinite; }
+
+
+  @keyframes flashL { 0%,100% { border-left-color:var(--acc2); } 50% { border-left-color:transparent; } }
+  @keyframes flashR { 0%,100% { border-right-color:var(--acc); } 50% { border-right-color:transparent; } }
+  button:disabled { opacity:.4; cursor:default; }
+  #spMic { font-size:1.6rem; padding:20px 36px; }
+  #lqOpts { min-height:420px; gap:50px; padding:30px 0; align-content:center; justify-items:center; }
+  #lqOpts button { width:170px; height:170px; padding:0; display:flex; align-items:center; justify-content:center; }
+  #lqOpts.face-left button { transform:rotate(90deg); }
+  #lqOpts.face-right button { transform:rotate(-90deg); }
+  .turn-bar { text-align:center; margin:6px 0 12px; }
+  .btn.turn-btn { font-size:1.6rem; padding:18px 36px; background:var(--acc2); color:#fff; }
+  #words.turn-left .panel { box-shadow:-14px 0 0 var(--acc2); }
+  #words.turn-right .panel { box-shadow:14px 0 0 var(--acc); }
+  .lq-modes { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-bottom:10px; }
+  .btn.alt.lq-mode.active { background:var(--acc2); color:#fff; }
+  .lq-stage { min-height:220px; display:flex; align-items:center; justify-content:center; }
+  .lq-letter { font-size:8rem; line-height:1; animation:bob 2s ease-in-out infinite; }
+  .lq-letter.in { animation:popIn .5s ease both; }
+  .lq-letter.shake { animation:shake .5s; }
+  .opts button.right { animation:bob .6s ease 2; }
+  .confetti-layer { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:50; }
+  .fx { position:absolute; left:50%; top:45%; font-size:2.6rem; animation:burst 1.1s ease-out forwards; }
+  @keyframes popIn { from { transform:scale(.3) rotate(-12deg); opacity:0; } to { transform:scale(1) rotate(0); opacity:1; } }
+  @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-12px); } }
+  @keyframes shake { 0%,100% { transform:translateX(0); } 20% { transform:translateX(-14px); } 40% { transform:translateX(14px); } 60% { transform:translateX(-9px); } 80% { transform:translateX(9px); } }
+  @keyframes burst { 0% { transform:translate(0,0) rotate(0); opacity:1; } 100% { transform:translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity:0; } }
+  /* dark theme */
+  :root { --bg:#14101f; --card:#241d33; --ink:#f3eefc; --muted:#a79cc0; --acc:#ff7a4d; --acc2:#2fd0c3; --acc3:#ffc94a; --good:#4cd27a; --bad:#ff6b6b; }
+  body { background:var(--bg); color:var(--ink); }
+  nav button, .card, .panel, .chooser button, .opts button, .combo .big, .combo .out { background:var(--card); color:var(--ink); box-shadow:0 3px 0 #0b0812; }
+  .chooser button { border-color:#3a3050; }
+  .chooser button.sel { background:var(--acc3); border-color:var(--acc3); color:#1a1326; }
+  .opts button { border-color:#3a3050; }
+  .opts button.right { background:#17392f; border-color:var(--good); }
+  .opts button.wrong { background:#3d1c24; border-color:var(--bad); }
+  .slot { background:#1d1729; border-color:#4a3f63; color:var(--ink); }
+  .slot.filled { background:#17392f; border-color:var(--acc2); }
+  .slot.speaking { background:var(--acc3); color:#1a1326; }
+  .btn.alt { background:#3a3050; color:var(--ink); }
+  .tile { color:#1a1326; }
+  .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
+  .combo { display:flex; align-items:center; justify-content:center; gap:10px; margin:12px 0 4px; flex-wrap:wrap; }
+  .combo .big { font-size:3.6rem; background:var(--card); color:var(--ink); border-radius:14px; padding:6px 14px; min-width:70px; }
+  .combo .op { font-size:1.6rem; color:var(--muted); }
+  #bRom { color:var(--ink); font-size:1.3rem; }
+  #bVow button { font-size:2.4rem; }
+  button { transition: transform .12s ease, background .12s ease, box-shadow .12s ease, filter .12s ease; }
+  button:active { transform: scale(.92); filter: brightness(.9); }
+  button:focus-visible { outline:6px solid var(--acc); outline-offset:4px; transform:scale(1.06); box-shadow:0 0 0 10px rgba(228,87,46,.25); }
+  button.flash { animation: pulse .35s ease; }
+  @keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(1.12); box-shadow:0 0 0 8px rgba(23,163,152,.35); } 100% { transform: scale(1); } }
+  button:disabled:active { transform: none; filter: none; }
+  .combo .out { font-size:4.2rem; color:var(--acc3); background:var(--card); border-radius:18px; padding:6px 18px; box-shadow:0 3px 0 #eadfcb; min-width:90px; }
+  /* phones and tablets: bigger touch targets, smaller layouts that fit the screen */
+  button { min-height:48px; }
+  @media (max-width: 700px) {
+    body { font-size:1.05rem; }
+    header { flex-wrap:wrap; gap:8px; padding:10px 12px; }
+    header h1 { font-size:1.2rem; }
+    #voiceSel { max-width:100%; }
+    nav { gap:6px; padding:8px; }
+    nav button { flex:1 1 auto; padding:12px 14px; font-size:1.05rem; }
+    main { padding:6px 12px 40px; }
+    .panel { padding:12px; }
+    .grid { grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:10px; }
+    .big { font-size:2.5rem; }
+    .card { padding:10px 6px; }
+    .chooser button { width:54px; height:54px; font-size:1.5rem; }
+    .slot { min-width:70px; height:84px; font-size:2.5rem; }
+    .tile { font-size:2.2rem; padding:12px 18px; }
+    .opts { gap:10px; }
+    .opts button { font-size:2.6rem; padding:18px; }
+    .prompt { font-size:2.2rem !important; }
+    .lq-stage { min-height:150px; }
+    .lq-letter { font-size:6rem; }
+    #lqOpts { gap:14px; min-height:300px; padding:20px 0; }
+    #lqOpts button { width:116px; height:116px; }
+    .btn { font-size:1.1rem; padding:14px 20px; }
+    .btn.turn-btn { font-size:1.2rem; padding:14px 22px; }
+    #spMic { font-size:1.3rem; padding:16px 24px; }
+    .combo .big { font-size:2.8rem; }
+    .combo .out { font-size:3.2rem; }
+  }
+  @media (min-width: 701px) and (max-width: 1100px) {
+    nav button { padding:14px 22px; font-size:1.15rem; }
+    .grid { grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); }
+    .slot { min-width:96px; height:100px; }
+    #lqOpts { gap:30px; }
+    #lqOpts button { width:150px; height:150px; }
+  }
+  /* phones: scale everything down so nothing looks oversized */
+  @media (max-width: 700px) {
+    body { font-size:1rem; }
+    header h1 { font-size:1.05rem; }
+    #stars { font-size:.95rem; }
+    nav button { font-size:.95rem; padding:10px 10px; min-height:44px; }
+    .panel { padding:10px; }
+    .grid { grid-template-columns:repeat(auto-fill,minmax(98px,1fr)); gap:8px; }
+    .big { font-size:2rem; }
+    .ex { font-size:1.05rem; }
+    .en, .rom { font-size:.9rem; }
+    .card { padding:8px 4px; }
+    .bara .card .big { font-size:2rem; }
+    .chooser { gap:4px; }
+    .chooser button { width:46px; height:46px; font-size:1.2rem; }
+    .slot { min-width:58px; height:68px; font-size:2rem; }
+    .slots { gap:6px; margin:10px 0; }
+    .tile { font-size:1.8rem; padding:10px 14px; }
+    .num { min-width:34px; height:34px; font-size:1.1rem; top:-10px; left:-10px; }
+    .emoji { font-size:4rem; }
+    .opts button { font-size:2rem; padding:12px; }
+    .prompt { font-size:1.8rem !important; }
+    .hint { font-size:1rem; }
+    .lq-stage { min-height:120px; }
+    .lq-letter { font-size:4.5rem; }
+    #lqOpts { gap:12px; min-height:260px; }
+    #lqOpts button { width:104px; height:104px; font-size:2.4rem; }
+    .btn { font-size:1rem; padding:12px 16px; }
+    .btn.turn-btn { font-size:1.05rem; padding:12px 16px; }
+    #spMic { font-size:1.1rem; padding:12px 18px; }
+    .chooser button.sel { box-shadow:none; }
+    .combo .big { font-size:2.2rem; min-width:50px; }
+    .combo .out { font-size:2.5rem; min-width:60px; }
+    #bVow button { font-size:1.6rem; }
+    .msg { font-size:.95rem; }
+  }
+  /* menu button: shown only on phones; tabs collapse behind it */
+  .menu-btn { display:none; }
+  @media (max-width: 700px) {
+    .menu-btn { display:block; width:100%; }
+    nav button[data-tab] { display:none; }
+    nav.open button[data-tab] { display:block; width:100%; }
+  }
+  .card { position:relative; }
+  .flag { position:absolute; top:6px; right:6px; font-size:.75rem; background:var(--acc3); color:#1a1326; border-radius:99px; padding:2px 8px; font-family:system-ui,sans-serif; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>नेपाली बाराखडी · Nepali Barakhari Lab</h1>
+  <select id="voiceSel" style="font:inherit;font-size:1rem;max-width:45vw;padding:6px;border-radius:8px"></select>
+  <div id="stars">⭐ 0</div>
+</header>
+<div class="msg" id="voiceNote" style="text-align:center"></div>
+<nav id="mainNav">
+  <button id="menuBtn" class="menu-btn" aria-expanded="false">☰ मेनु · Menu</button>
+  <button data-tab="letters" class="active">अक्षर · Letters</button>
+  <button data-tab="bara">बाराखडी · Barakhari</button>
+  <button data-tab="words">शब्द · Build Words</button>
+  <button data-tab="spell">🎤 Say the Letter</button>
+  <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
+  <button data-tab="quiz">खेल · Quiz</button>
+</nav>
+<main>
+  <section id="letters" class="show">
+    <h2>स्वर · Vowels (tap to hear)</h2>
+    <div class="grid" id="vowels"></div>
+    <h2>व्यञ्जन · Consonants (tap to hear)</h2>
+    <div class="grid" id="consonants"></div>
+  </section>
+
+  <section id="bara">
+    <div class="panel builder">
+      <div class="hint">Build a letter: pick a consonant, then a vowel sign</div>
+      <div class="chooser" id="bCons"></div>
+      <div class="chooser" id="bVow" style="margin-top:10px"></div>
+      <div class="combo"><span class="big" id="bLeft">क</span><span class="op">+</span><span class="big" id="bRight">?</span><span class="op">=</span><span class="out" id="bOut">?</span></div>
+      <div class="hint" id="bRom"></div>
+      <div><button class="btn alt" id="bSay">🔊 Hear</button></div>
+      <div class="msg" id="bMsg"></div>
+    </div>
+    <h2>Pick a consonant</h2>
+    <div class="chooser" id="chooser"></div>
+    <div class="bara">
+      <div class="grid" id="forms"></div>
+      <p class="hint">Each consonant gets 12 vowel signs (मात्रा). Tap any form to hear it.</p>
+    </div>
+  </section>
+
+  <section id="words" class="turn-left">
+    <div class="turn-bar"><button class="btn turn-btn" id="turnBtn">👈 Left kid's turn</button></div>
+    <div class="panel">
+      <div class="emoji" id="wEmoji"></div>
+      <div class="hint" id="wHint"></div>
+      <div class="slots" id="wSlots"></div>
+      <div class="bank" id="wBank"></div>
+      <div class="msg" id="wMsg"></div>
+      <div>
+        <button class="btn alt" id="wSay">🔊 सुन्नुहोस् · Hear it</button>
+        <button class="btn alt" id="wReset">↺ Reset</button>
+        <button class="btn" id="wNext">Next →</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="spell">
+    <div class="panel">
+      <div class="hint">Look at the letter, press the mic, and say the letter aloud.</div>
+      <div class="lq-stage"><div class="lq-letter" id="spLetter">अ</div></div>
+      <div><button class="btn" id="spMic">🎤 Press and say the letter</button></div>
+      <div class="msg" id="spState"></div>
+      <div class="msg" id="spMsg"></div>
+      <div><button class="btn alt" id="spNext">Next →</button></div>
+    </div>
+  </section>
+  <section id="qletters">
+    <div class="turn-bar"><button class="btn turn-btn" id="lqTurnBtn">🔄 Side mode: Off</button></div>
+    <div class="panel">
+      <div class="lq-modes">
+        <button class="btn alt lq-mode active" data-mode="vowel">स्वर · Vowels</button>
+        <button class="btn alt lq-mode" data-mode="cons">व्यञ्जन · Consonants</button>
+        <button class="btn alt lq-mode" data-mode="both">Both</button>
+      </div>
+      <div class="lq-stage"><div class="lq-letter" id="lqLetter">🔊</div></div>
+      <div class="prompt" id="lqPrompt" style="font-size:2rem">सुनेर छान्नुहोस् · Listen and pick</div>
+      <div><button class="btn alt" id="lqSay">🔊 Hear again</button></div>
+      <div class="prompt" id="lqArrow" style="font-size:2rem;min-height:2.6rem"></div>
+      <div class="opts" id="lqOpts"></div>
+      <div class="msg" id="lqMsg"></div>
+      <div class="hint" id="lqScore"></div>
+    </div>
+    <div class="confetti-layer" id="lqFx"></div>
+  </section>
+  <section id="quiz">
+    <div class="panel">
+      <div class="hint">Listen to the sound, then pick the matching letter.</div>
+      <div class="prompt" id="qPrompt"></div>
+      <div><button class="btn alt" id="qSay">🔊 Hear again</button></div>
+      <div class="opts" id="qOpts"></div>
+      <div class="msg" id="qMsg"></div>
+      <div class="hint" id="qScore"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const VOWELS = [
+  {ch:'अ',r:'a',ex:'अनार',en:'pomegranate',em:'🍎'},
+  {ch:'आ',r:'aa',ex:'आम',en:'mango',em:'🥭'},
+  {ch:'इ',r:'i',ex:'इनार',en:'well',em:'🪣'},
+  {ch:'ई',r:'ii',ex:'ईख',en:'sugarcane',em:'🎋'},
+  {ch:'उ',r:'u',ex:'उल्लु',en:'owl',em:'🦉'},
+  {ch:'ऊ',r:'uu',ex:'ऊन',en:'wool',em:'🧶'},
+  {ch:'ऋ',r:'ri',ex:'ऋषि',en:'sage',em:'🧙'},
+  {ch:'ए',r:'e',ex:'एक',en:'one',em:'1️⃣'},
+  {ch:'ऐ',r:'ai',ex:'ऐना',en:'mirror',em:'🪞'},
+  {ch:'ओ',r:'o',ex:'ओठ',en:'lip',em:'👄'},
+  {ch:'औ',r:'au',ex:'औषधि',en:'medicine',em:'💊'},
+  {ch:'अं',r:'am',ex:'अंगुर',en:'grape',em:'🍇'},
+  {ch:'अः',r:'ah',ex:'',en:'',em:''}
+];
+
+const CONS = [
+  {ch:'क',r:'k',ex:'कलम',en:'pen',em:'✏️'},
+  {ch:'ख',r:'kh',ex:'खरायो',en:'rabbit',em:'🐰'},
+  {ch:'ग',r:'g',ex:'गाय',en:'cow',em:'🐄'},
+  {ch:'घ',r:'gh',ex:'घर',en:'house',em:'🏠'},
+  {ch:'ङ',r:'ng',ex:'',en:'',em:''},
+  {ch:'च',r:'ch',ex:'चस्मा',en:'glasses',em:'👓'},
+  {ch:'छ',r:'chh',ex:'छाता',en:'umbrella',em:'☂️'},
+  {ch:'ज',r:'j',ex:'जुत्ता',en:'shoe',em:'👟'},
+  {ch:'झ',r:'jh',ex:'झरना',en:'waterfall',em:'💧'},
+  {ch:'ञ',r:'ny',ex:'',en:'',em:''},
+  {ch:'ट',r:'ṭ',ex:'टोपी',en:'cap',em:'🧢'},
+  {ch:'ठ',r:'ṭh',ex:'ठेला',en:'cart',em:'🛒'},
+  {ch:'ड',r:'ḍ',ex:'डोरी',en:'string',em:'🧵'},
+  {ch:'ढ',r:'ḍh',ex:'ढुङ्गा',en:'stone',em:'🪨'},
+  {ch:'ण',r:'ṇ',ex:'',en:'',em:''},
+  {ch:'त',r:'t',ex:'तारा',en:'star',em:'⭐'},
+  {ch:'थ',r:'th',ex:'थाली',en:'plate',em:'🍽️'},
+  {ch:'द',r:'d',ex:'दूध',en:'milk',em:'🥛'},
+  {ch:'ध',r:'dh',ex:'धुवाँ',en:'smoke',em:'💨'},
+  {ch:'न',r:'n',ex:'नदी',en:'river',em:'🏞️'},
+  {ch:'प',r:'p',ex:'पहाड',en:'mountain',em:'⛰️'},
+  {ch:'फ',r:'ph',ex:'फल',en:'fruit',em:'🍌'},
+  {ch:'ब',r:'b',ex:'बिरालो',en:'cat',em:'🐱'},
+  {ch:'भ',r:'bh',ex:'भालु',en:'bear',em:'🐻'},
+  {ch:'म',r:'m',ex:'मामा',en:'uncle',em:'👨'},
+  {ch:'य',r:'y',ex:'याक',en:'yak',em:'🐃'},
+  {ch:'र',r:'r',ex:'रेल',en:'train',em:'🚆'},
+  {ch:'ल',r:'l',ex:'लड्डु',en:'laddoo',em:'🍬'},
+  {ch:'व',r:'w',ex:'वन',en:'forest',em:'🌳'},
+  {ch:'श',r:'sh',ex:'शेर',en:'lion',em:'🦁'},
+  {ch:'ष',r:'ṣ',ex:'',en:'',em:''},
+  {ch:'स',r:'s',ex:'सुँगुर',en:'pig',em:'🐷'},
+  {ch:'ह',r:'h',ex:'हात',en:'hand',em:'✋'},
+  {ch:'क्ष',r:'ksh',ex:'क्षेत्र',en:'field',em:'🌾'},
+  {ch:'त्र',r:'tr',ex:'त्रिशूल',en:'trident',em:'🔱'},
+  {ch:'ज्ञ',r:'gy',ex:'ज्ञान',en:'knowledge',em:'📚'}
+];
+
+// vowel signs: [matra, roman vowel]. Inherent vowel uses the bare consonant.
+const MATRAS = [
+  ['','a'],['ा','aa'],['ि','i'],['ी','ii'],['ु','u'],['ू','uu'],['ृ','ri'],
+  ['े','e'],['ै','ai'],['ो','o'],['ौ','au'],['ं','am'],['ः','ah']
+];
+
+let WORDS = [
+  {w:'आज', r:'aaj', en:'today', em:'📅', s:['आ','ज']},
+  {w:'एक', r:'ek', en:'one', em:'1️⃣', s:['ए','क']},
+  {w:'नाम', r:'naam', en:'name', em:'🏷️', s:['ना','म']},
+  {w:'काम', r:'kaam', en:'work', em:'🛠️', s:['का','म']},
+  {w:'आमा', r:'aamaa', en:'mother', em:'👩', s:['आ','मा']},
+  {w:'बाबा', r:'baabaa', en:'father', em:'👨', s:['बा','बा']},
+  {w:'दाई', r:'daai', en:'older sister', em:'👧', s:['दा','ई']},
+  {w:'भाइ', r:'bhaai', en:'brother', em:'👦', s:['भा','इ']},
+  {w:'खोला', r:'khola', en:'stream', em:'🌊', s:['खो','ला']},
+  {w:'पैसा', r:'paisaa', en:'money', em:'💰', s:['पै','सा']},
+  {w:'घोडा', r:'ghoda', en:'horse', em:'🐴', s:['घो','डा']},
+  {w:'फूल', r:'phool', en:'flower', em:'🌸', s:['फू','ल']},
+  {w:'लाल', r:'laal', en:'red', em:'🔴', s:['ला','ल']},
+  {w:'काला', r:'kaalaa', en:'black', em:'⚫', s:['का','ला']},
+  {w:'सेतो', r:'seto', en:'white', em:'⚪', s:['से','तो']},
+  {w:'दिन', r:'din', en:'day', em:'☀️', s:['दि','न']},
+  {w:'रात', r:'raat', en:'night', em:'🌙', s:['रा','त']},
+  {w:'मुसा', r:'musa', en:'mouse', em:'🐭', s:['मु','सा']},
+  {w:'सुगा', r:'suga', en:'parrot', em:'🦜', s:['सु','गा']},
+  {w:'पंखा', r:'pankhaa', en:'fan', em:'🌀', s:['पं','खा']},
+  {w:'मैना', r:'mainaa', en:'myna bird', em:'🐦', s:['मै','ना']},
+  {w:'ढोका', r:'dhoka', en:'door', em:'🚪', s:['ढो','का']},
+  {w:'ठूलो', r:'thulo', en:'big', em:'🐘', s:['ठू','लो']},
+  {w:'सानो', r:'sano', en:'small', em:'🐁', s:['सा','नो']},
+  {w:'गीत', r:'geet', en:'song', em:'🎵', s:['गी','त']},
+  {w:'गोरु', r:'goru', en:'cattle', em:'🐮', s:['गो','रु']},
+  {w:'आगो', r:'aago', en:'fire', em:'🔥', s:['आ','गो']},
+  {w:'कलम', r:'kalam', en:'pen', em:'✏️', s:['क','ल','म']},
+  {w:'घर', r:'ghar', en:'house', em:'🏠', s:['घ','र']},
+  {w:'आम', r:'aam', en:'mango', em:'🥭', s:['आ','म']},
+  {w:'कोमल', r:'komal', en:'soft', em:'🧸', s:['को','म','ल']},
+  {w:'किताब', r:'kitaab', en:'book', em:'📖', s:['कि','ता','ब']},
+  {w:'मामा', r:'mama', en:'uncle', em:'👨', s:['मा','मा']},
+  {w:'गाय', r:'gaay', en:'cow', em:'🐄', s:['गा','य']},
+  {w:'पानी', r:'paani', en:'water', em:'💧', s:['पा','नी']},
+  {w:'बिरालो', r:'biraalo', en:'cat', em:'🐱', s:['बि','रा','लो']},
+  {w:'भालु', r:'bhaalu', en:'bear', em:'🐻', s:['भा','लु']},
+  {w:'तारा', r:'taaraa', en:'star', em:'⭐', s:['ता','रा']},
+  {w:'छाता', r:'chhaataa', en:'umbrella', em:'☂️', s:['छा','ता']},
+  {w:'दूध', r:'dudh', en:'milk', em:'🥛', s:['दू','ध']},
+  {w:'नदी', r:'nadi', en:'river', em:'🏞️', s:['न','दी']},
+  {w:'हात', r:'haat', en:'hand', em:'✋', s:['हा','त']},
+  {w:'नाक', r:'naak', en:'nose', em:'👃', s:['ना','क']},
+  {w:'कान', r:'kaan', en:'ear', em:'👂', s:['का','न']},
+  {w:'पहाड', r:'pahaad', en:'mountain', em:'⛰️', s:['प','हा','ड']},
+  {w:'बाटो', r:'baato', en:'path', em:'🛤️', s:['बा','टो']},
+  {w:'जुत्ता', r:'jutta', en:'shoe', em:'👟', s:['जु','त्ता']},
+  {w:'मीठो', r:'metho', en:'sweet', em:'🍬', s:['मी','ठो']},
+  {w:'रेल', r:'rel', en:'train', em:'🚆', s:['रे','ल']},
+  {w:'शेर', r:'sher', en:'lion', em:'🦁', s:['शे','र']}
+];
+const DISTRACTORS = ['का','नि','सु','ही','पो','ले','गो','ती','रू','बा','मु','खा'];
+
+// keep only easier words: two syllables or fewer, no conjunct (virama) letters
+WORDS = WORDS.filter(w => w.s.length <= 2 && !w.s.some(x => x.includes('्')));
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const rand = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b; };
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+let stars = store.get('ne-stars', 0);
+$('#stars').textContent = '⭐ ' + stars;
+function addStar(){ stars++; store.set('ne-stars', stars); $('#stars').textContent = '⭐ ' + stars; }
+
+function say(text){
+  // ऐ is said as two long vowels, aa then ii, so it does not sound like Hindi आई
+  if(text === 'ऐ'){ sayParts(['आ', 'ई'], 150); return; }
+  text = SAY_AS[text] || text;
+  try{
+    if(!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const voices = speechSynthesis.getVoices();
+    const v = pickVoice(voices);
+    if(!v) return;
+    u.voice = v; u.lang = v.lang;
+    u.rate = 0.85;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+// ---------- press feedback (so kids can see what is tapped) ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if(!b || b.disabled) return;
+  b.classList.remove('flash');
+  void b.offsetWidth;
+  b.classList.add('flash');
+  setTimeout(() => b.classList.remove('flash'), 350);
+});
+
+// ---------- TV remote / arrow-key navigation ----------
+const MOVES = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
+function focusables(){ return [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null && !b.disabled); }
+document.addEventListener('keydown', e => {
+  const mv = MOVES[e.key];
+  if(!mv) return;
+  e.preventDefault();
+  const list = focusables();
+  if(!list.length) return;
+  const cur = document.activeElement;
+  if(!list.includes(cur)){ list[0].focus(); return; }
+  const [dx,dy] = mv;
+  const r = cur.getBoundingClientRect();
+  const cx = r.left + r.width/2, cy = r.top + r.height/2;
+  let best = null, bestScore = Infinity;
+  for(const b of list){
+    if(b === cur) continue;
+    const q = b.getBoundingClientRect();
+    const ddx = (q.left + q.width/2) - cx, ddy = (q.top + q.height/2) - cy;
+    if(dx !== 0 && dx*ddx <= 0) continue;
+    if(dy !== 0 && dy*ddy <= 0) continue;
+    const main = Math.abs(dx !== 0 ? ddx : ddy), perp = Math.abs(dx !== 0 ? ddy : ddx);
+    const score = main + perp*2;
+    if(score < bestScore){ bestScore = score; best = b; }
+  }
+  if(best){ best.focus(); best.scrollIntoView({block:'nearest', behavior:'smooth'}); }
+});
+
+// ---------- number keys: kids say a number, press it to choose that tile or answer ----------
+document.addEventListener('keydown', e => {
+  if(!/^[1-9]$/.test(e.key)) return;
+  const sel = document.querySelector('#words.show') ? '#wBank .tile' : document.querySelector('#quiz.show') ? '#qOpts button' : document.querySelector('#qletters.show') ? '#lqOpts button' : null;
+  if(!sel) return;
+  const t = document.querySelectorAll(sel)[+e.key - 1];
+  if(t && !t.disabled){ e.preventDefault(); t.click(); }
+});
+
+// ---------- speak syllables one at a time, with a pause between each ----------
+function sayEnglish(text){
+  try{
+    if(!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.9;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function highlightSlot(k){ document.querySelectorAll('#wSlots .slot').forEach((s,j)=>s.classList.toggle('speaking', j===k)); }
+function sayParts(parts, gap = 100, onStep = null){
+  try{
+    if(!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const voices = speechSynthesis.getVoices();
+    const v = pickVoice(voices);
+    if(!v) return;
+    let i = 0;
+    const next = () => {
+      if(i >= parts.length){ if(onStep) onStep(-1); return; }
+      if(onStep) onStep(i);
+      const u = new SpeechSynthesisUtterance(parts[i++]);
+      if(v){ u.voice = v; u.lang = v.lang; } else { u.lang = 'ne-NP'; }
+      u.rate = 0.75;
+      u.onend = () => setTimeout(next, gap);
+      u.onerror = () => setTimeout(next, gap);
+      speechSynthesis.speak(u);
+    };
+    next();
+  }catch(e){}
+}
+
+// ---------- animated letter quiz (vowels and consonants) ----------
+let lqMode = 'vowel', lqCur = null, lqScore = 0, lqTotal = 0, lqLocked = false, lqTimer = null, lqRepeat = null;
+function lqStopRepeat(){ clearInterval(lqRepeat); lqRepeat = null; }
+function lqPool(){ return lqMode === 'vowel' ? VOWELS : lqMode === 'cons' ? CONS : [...VOWELS, ...CONS]; }
+function lqScoreText(){ $('#lqScore').textContent = `Score: ${lqScore} / ${lqTotal}`; }
+function lqBurst(){
+  const layer = $('#lqFx');
+  for(let i = 0; i < 18; i++){
+    const s = document.createElement('span');
+    s.className = 'fx';
+    s.textContent = rand(['⭐','✨','🎉','🌟','💫']);
+    s.style.setProperty('--dx', (rand([-1,1]) * (80 + Math.random()*320)) + 'px');
+    s.style.setProperty('--dy', (-80 - Math.random()*300) + 'px');
+    s.style.setProperty('--rot', (Math.random()*720 - 360) + 'deg');
+    layer.appendChild(s);
+    setTimeout(() => s.remove(), 1200);
+  }
+}
+function lqShowLetter(text, cls){
+  const L = $('#lqLetter');
+  L.textContent = text;
+  L.classList.remove('in','shake');
+  void L.offsetWidth;
+  L.classList.add(cls);
+}
+function lqNext(){
+  lqStopRepeat();
+  // each new question alternates the answers between the left kid and the right kid
+  lqFace = lqFace === 'left' ? 'right' : 'left';
+  applySide();
+  lqLocked = false;
+  const pool = lqPool();
+  lqCur = rand(pool);
+  const opts = new Set([lqCur.ch]);
+  while(opts.size < 4) opts.add(rand(pool).ch);
+  lqShowLetter('🔊', 'in');
+  $('#lqOpts').innerHTML = shuffle([...opts]).map((o,i) => `<button data-v="${o}"><span class="num">${i+1}</span>${o}</button>`).join('');
+  $('#lqOpts').querySelectorAll('button').forEach(b => b.addEventListener('click', () => lqAnswer(b)));
+  $('#lqMsg').textContent = '';
+  lqScoreText();
+  say(lqCur.ch);
+  lqRepeat = setInterval(() => say(lqCur.ch), 2000);
+}
+function lqAnswer(btn){
+  if(lqLocked) return;
+  lqStopRepeat();
+  lqLocked = true; lqTotal++;
+  if(btn.dataset.v === lqCur.ch){
+    btn.classList.add('right');
+    lqScore++; addStar(); lqBurst();
+    lqShowLetter(lqCur.ch, 'in');
+    $('#lqMsg').className = 'msg good'; $('#lqMsg').textContent = 'शाबास! ⭐ Great job';
+    say('शाबास');
+    lqTimer = setTimeout(lqNext, 1800);
+  } else {
+    btn.classList.add('wrong');
+    $('#lqOpts').querySelectorAll('button').forEach(b => { if(b.dataset.v === lqCur.ch) b.classList.add('right'); });
+    lqShowLetter(lqCur.ch, 'shake');
+    $('#lqMsg').className = 'msg bad'; $('#lqMsg').textContent = `Answer: ${lqCur.ch}`;
+    say(lqCur.ch);
+    lqTimer = setTimeout(lqNext, 2200);
+  }
+  lqScoreText();
+}
+document.querySelectorAll('.lq-mode').forEach(b => b.addEventListener('click', () => {
+  lqMode = b.dataset.mode;
+  document.querySelectorAll('.lq-mode').forEach(x => x.classList.toggle('active', x === b));
+  clearTimeout(lqTimer);
+  lqScore = 0; lqTotal = 0; lqNext();
+}));
+document.querySelector('[data-tab="qletters"]').addEventListener('click', () => { if(!lqCur || lqLocked) lqNext(); else if(!lqRepeat){ say(lqCur.ch); lqRepeat = setInterval(() => say(lqCur.ch), 2000); } });
+// pressing the sound repeats it every 2 seconds until the child answers
+$('#lqSay').addEventListener('click', () => {
+  if(!lqCur || lqLocked) return;
+  lqStopRepeat();
+  say(lqCur.ch);
+  lqRepeat = setInterval(() => say(lqCur.ch), 2000);
+});
+$('#lqLetter').addEventListener('click', () => $('#lqSay').click());
+
+// turn the answer buttons toward the left kid or the right kid (alternates, never back to the bottom)
+let lqFace = null;
+$('#lqTurnBtn').addEventListener('click', () => { lqSideOn = !lqSideOn; applySide(); });
+
+// ---------- say-the-letter: the child says the letter, the page checks it (mic via dictation capability) ----------
+let spCur = null, spLocked = false, spDict = null, spListening = false;
+const SP_POOL = [...VOWELS, ...CONS];
+function spNewLetter(){
+  spCur = rand(SP_POOL);
+  spLocked = false;
+  const L = $('#spLetter');
+  L.textContent = spCur.ch;
+  L.classList.remove('in', 'shake');
+  void L.offsetWidth;
+  L.classList.add('in');
+  $('#spMsg').textContent = '';
+  $('#spMsg').className = 'msg';
+}
+// true when the heard text contains the current letter (as a whole word or its roman spelling)
+function spMatches(heard){
+  if(!spCur) return false;
+  const h = (heard || '').replace(/[\s.,!?।\-]/g, '');
+  const words = (heard || '').split(/[\s.,!?।\-]+/).filter(Boolean);
+  return h === spCur.ch || h === spCur.r || words.some(w => w === spCur.ch || w.toLowerCase() === spCur.r);
+}
+function spCheck(heard){
+  if(spLocked || !spCur) return;
+  const clean = s => (s || '').replace(/[\s.,!?।\-]/g, '');
+  const h = clean(heard);
+  // the recogniser often returns a whole sentence, so accept the letter when any spoken word matches it
+  const words = (heard || '').split(/[\s.,!?।\-]+/).filter(Boolean);
+  const ok = h === spCur.ch || h === spCur.r || words.some(w => w === spCur.ch || w.toLowerCase() === spCur.r);
+  if(ok){
+    spLocked = true;
+    $('#spMsg').className = 'msg good';
+    $('#spMsg').textContent = `शाबास! ✅ Correct: ${spCur.ch}`;
+    addStar();
+    say('शाबास');
+    setTimeout(spNewLetter, 2000);
+  } else {
+    const L = $('#spLetter');
+    L.classList.remove('in', 'shake');
+    void L.offsetWidth;
+    L.classList.add('shake');
+    $('#spMsg').className = 'msg bad';
+    $('#spMsg').textContent = h ? `Not quite ❌ You said "${heard.trim()}". Try again.` : 'Not quite ❌ Try again.';
+  }
+}
+function spStart(){
+  if(!spDict || spListening) return;
+  spListening = true;
+  $('#spMsg').textContent = '';
+  spDict.start().catch(() => {
+    spListening = false;
+    $('#spMsg').className = 'msg bad';
+    $('#spMsg').textContent = 'The microphone is not allowed here. Use the Letter Quiz instead.';
+  });
+}
+function spSetup(d){
+  spDict = d || null;
+  if(!spDict){
+    $('#spMic').disabled = true;
+    $('#spMsg').className = 'msg bad';
+    $('#spMsg').textContent = 'Mic spelling works in Chrome on a computer or the desktop app. Use the Letter Quiz on this device.';
+    return;
+  }
+  spDict.onFinal(({text}) => { spListening = false; spCheck(text); });
+  // the letter often shows up in the live guess before the final text, so accept it as soon as it matches
+  spDict.onPartial(({text}) => { if(spListening && spMatches(text)) spCheck(text); });
+  spDict.onState(({state}) => {
+    if(state === 'listening'){ $('#spState').textContent = '🎙️ Listening… say the letter'; }
+    else { spListening = false; $('#spState').textContent = ''; }
+  });
+}
+(window.claude && window.claude.use ? window.claude.use('dictation') : Promise.resolve(null)).then(spSetup, () => spSetup(null));
+$('#spMic').addEventListener('click', spStart);
+$('#spNext').addEventListener('click', spNewLetter);
+document.querySelector('[data-tab="spell"]').addEventListener('click', () => { if(!spCur) spNewLetter(); });
+
+// ---------- voice choice: Nepali only ----------
+function pickVoice(voices){
+  const saved = store.get('ne-voice', '');
+  if(saved){ const s = voices.find(v => v.voiceURI === saved && /^ne/i.test(v.lang)); if(s) return s; }
+  return voices.find(v => /^ne/i.test(v.lang)) || null;
+}
+function fillVoices(){
+  if(!('speechSynthesis' in window)) return;
+  const sel = $('#voiceSel');
+  const all = speechSynthesis.getVoices();
+  const list = all.filter(v => /^ne/i.test(v.lang));
+  const cur = pickVoice(all);
+  sel.innerHTML = '';
+  list.forEach(v => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); });
+  if(!list.length){ const o = document.createElement('option'); o.textContent = 'No voice'; sel.appendChild(o); }
+  if(cur) sel.value = cur.voiceURI;
+  $('#voiceNote').textContent = list.some(v => /^ne/i.test(v.lang)) ? '' : 'This device has no Nepali voice, so the default voice is used. Add Nepali speech in the device text-to-speech settings.';
+}
+$('#voiceSel').addEventListener('change', e => { store.set('ne-voice', e.target.value); });
+if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; fillVoices(); }
+
+// aspirated letters (kh, gh, chh, jh, th, dh, ph, bh...) sound the same to many voices as their plain partners,
+// so add a breath after them: ध is said as धह, द stays as द
+const ASPIRATED = 'खघछझठढथधफभ';
+// letters the voice pronounces wrongly are spoken as the sound they make: ण is said as "ada"
+const SAY_AS = { 'ण': 'अडअ' };
+function sayLetter(ch){ say(SAY_AS[ch] || (ASPIRATED.includes(ch) ? ch + 'अ' : ch)); }
+
+// ---------- letter quiz: side mode (off by default) shows which kid the answers face ----------
+let lqSideOn = false;
+function applySide(){
+  $('#lqOpts').classList.toggle('face-left', lqSideOn && lqFace === 'left');
+  $('#lqOpts').classList.toggle('face-right', lqSideOn && lqFace === 'right');
+  $('#qletters').classList.toggle('side-left', lqSideOn && lqFace === 'left');
+  $('#qletters').classList.toggle('side-right', lqSideOn && lqFace === 'right');
+  $('#lqArrow').textContent = (!lqSideOn || !lqFace) ? '' : (lqFace === 'left' ? '⬅ Left kid' : 'Right kid ➡');
+  $('#lqTurnBtn').textContent = lqSideOn ? 'Side mode: On' : 'Side mode: Off';
+}
+applySide();
+
+// ---------- tabs ----------
+document.getElementById('menuBtn').addEventListener('click', () => {
+  const nav = document.getElementById('mainNav');
+  const open = nav.classList.toggle('open');
+  document.getElementById('menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+document.querySelectorAll('nav button[data-tab]').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    if(b.dataset.tab !== 'qletters'){ lqStopRepeat(); clearTimeout(lqTimer); try{ speechSynthesis.cancel(); }catch(e){} }
+    document.querySelectorAll('nav button[data-tab]').forEach(x=>x.classList.toggle('active', x===b));
+    document.getElementById('mainNav').classList.remove('open');
+    document.querySelectorAll('section').forEach(s=>s.classList.toggle('show', s.id===b.dataset.tab));
+    if(b.dataset.tab==='quiz' && !quizCur) newQ();
+    if(b.dataset.tab==='words'){ renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
+  });
+});
+
+// ---------- letters ----------
+// letters whose sound or romanisation is still being checked
+const FLAGGED = ['ऐ', 'औ'];
+function card(item){
+  const ex = item.ex ? `<span class="ex">${item.em} ${item.ex}</span><span class="en">${item.en}</span>` : '';
+  return `<button class="card" data-say="${item.ch}" data-ex="${item.ex}">${FLAGGED.includes(item.ch) ? '<span class="flag">⚑</span>' : ''}<span class="big">${item.ch}</span><span class="rom">${item.r}</span>${ex}</button>`;
+}
+$('#vowels').innerHTML = VOWELS.map(card).join('');
+$('#consonants').innerHTML = CONS.map(card).join('');
+document.querySelectorAll('#letters .card').forEach(c=>{
+  c.addEventListener('click', ()=>{ sayLetter(c.dataset.say); if(c.dataset.ex) setTimeout(()=>say(c.dataset.ex), 700); });
+});
+
+// ---------- barakhari ----------
+let baraIdx = 0;
+function romanOf(c, m){ return c.r.replace(/a$/,'') + m[1]; }
+function renderChooser(){
+  $('#chooser').innerHTML = CONS.map((c,i)=>`<button class="${i===baraIdx?'sel':''}" data-i="${i}">${c.ch}</button>`).join('');
+  $('#chooser').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>{ baraIdx=+b.dataset.i; renderChooser(); renderForms(); }));
+}
+function renderForms(){
+  const c = CONS[baraIdx];
+  $('#forms').innerHTML = MATRAS.map(m=>{
+    const form = c.ch + m[0];
+    return `<button class="card" data-say="${form}"><span class="big">${form}</span><span class="rom">${romanOf(c,m)}</span></button>`;
+  }).join('');
+  $('#forms').querySelectorAll('.card').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
+}
+renderChooser(); renderForms();
+
+// spell a barakhari letter: consonant, pause, vowel sign (bare consonant is just said)
+function sayBara(c, m){
+  if(m === '') return sayLetter(c);
+  // consonant, then its vowel letter (ा = आ, ि = इ, ...), then the full sound
+  // the ृ sign is spoken as "ri" (रि), so say it as a sound the voice reads clearly
+  const vowelCh = VOWELS[MATRAS.findIndex(x => x[0] === m)].ch;
+  const vowel = m === 'ृ' ? 'रि' : (SAY_AS[vowelCh] || vowelCh);
+  const full = m === 'ृ' ? c + '्रि' : c + m;
+  if(vowelCh === 'ऐ') return sayParts([c, 'आ', 'ई', full], 100);
+  sayParts([c, vowel, full], 100);
+}
+// ---------- barakhari builder ----------
+let bC = 0, bV = -1;
+const combos = new Set(store.get('ne-combos', []));
+function renderBuilder(){
+  $('#bCons').innerHTML = CONS.map((c,i)=>`<button class="${i===bC?'sel':''}" data-i="${i}">${c.ch}</button>`).join('');
+  $('#bCons').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>{ bC=+b.dataset.i; buildPick(); }));
+  $('#bVow').innerHTML = MATRAS.map((m,i)=>`<button class="${i===bV?'sel':''}" data-i="${i}">${CONS[bC].ch + m[0]}</button>`).join('');
+  $('#bVow').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>{ bV=+b.dataset.i; buildPick(); }));
+  const c = CONS[bC];
+  $('#bLeft').textContent = c.ch;
+  if(bV < 0){
+    $('#bRight').textContent = '?'; $('#bOut').textContent = '?';
+    $('#bRom').textContent = 'Pick a vowel sign';
+    return;
+  }
+  const m = MATRAS[bV];
+  const out = c.ch + m[0];
+  $('#bRight').textContent = m[0]===''?'अ':'◌'+m[0];
+  $('#bOut').textContent = out;
+  $('#bRom').textContent = `${c.ch} + ${m[0]===''?'अ':m[0]} = ${out}  ·  ${romanOf(c,m)}`;
+}
+function buildPick(){
+  renderBuilder();
+  if(bV < 0) return;
+  const out = CONS[bC].ch + MATRAS[bV][0];
+  sayBara(CONS[bC].ch, MATRAS[bV][0]);
+  if(!combos.has(out)){
+    combos.add(out);
+    store.set('ne-combos', [...combos]);
+    addStar();
+    $('#bMsg').className = 'msg good'; $('#bMsg').textContent = `नयाँ अक्षर! New letter: ${out} ⭐`;
+  } else {
+    $('#bMsg').className = 'msg'; $('#bMsg').textContent = '';
+  }
+}
+$('#bSay').addEventListener('click', ()=>{ if(bV>=0) sayBara(CONS[bC].ch, MATRAS[bV][0]); });
+renderBuilder();
+
+// ---------- turn switch for the two kids ----------
+let turnSide = 'left';
+function renderTurn(){
+  const s = document.querySelector('#words');
+  s.classList.toggle('turn-left', turnSide === 'left');
+  s.classList.toggle('turn-right', turnSide === 'right');
+  $('#turnBtn').textContent = turnSide === 'left' ? `👈 बायाँ पालो · Left kid's turn` : `दायाँ पालो · Right kid's turn 👉`;
+}
+$('#turnBtn').addEventListener('click', () => {
+  turnSide = turnSide === 'left' ? 'right' : 'left';
+  renderTurn();
+  say(turnSide === 'left' ? 'बायाँ पालो' : 'दायाँ पालो');
+});
+renderTurn();
+
+// ---------- word builder ----------
+let wi = 0, fill = [], tiles = [];
+function loadWord(){
+  const W = WORDS[wi];
+  fill = [];
+  const extras = shuffle(DISTRACTORS.filter(x=>!W.s.includes(x))).slice(0, 2);
+  tiles = shuffle([...W.s, ...extras]);
+}
+function renderWord(){
+  const W = WORDS[wi];
+  if(!tiles.length) loadWord();
+  $('#wEmoji').textContent = W.em;
+  $('#wHint').textContent = `${W.en} · ${W.r}`;
+  $('#wSlots').innerHTML = W.s.map((_,k)=>`<button class="slot ${fill[k]!==undefined?'filled':''}" data-k="${k}">${fill[k]!==undefined?tiles[fill[k]]:''}</button>`).join('');
+  $('#wBank').innerHTML = tiles.map((t,i)=>`<button class="tile" data-i="${i}" ${fill.includes(i)?'disabled':''}><span class="num">${i+1}</span>${t}</button>`).join('');
+  $('#wSlots').querySelectorAll('.slot').forEach(s=>s.addEventListener('click', ()=>{
+    const k = +s.dataset.k; if(k < fill.length){ fill.length = k; $('#wMsg').textContent=''; renderWord(); }
+  }));
+  $('#wBank').querySelectorAll('.tile').forEach(t=>t.addEventListener('click', ()=>{
+    if(fill.length >= W.s.length) return;
+    fill.push(+t.dataset.i); renderWord();
+    if(fill.length === W.s.length) checkWord();
+  }));
+}
+function checkWord(){
+  const W = WORDS[wi];
+  const ok = fill.every((ti,k)=> tiles[ti] === W.s[k]);
+  if(ok){
+    $('#wMsg').className = 'msg good'; $('#wMsg').textContent = `शाबास! ${W.w} = ${W.en}`;
+    sayParts(W.s, 100, highlightSlot); addStar();
+  } else {
+    $('#wMsg').className = 'msg bad'; $('#wMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
+    const spelled = fill.map(ti=>tiles[ti]).join('');
+    $('#wMsg').textContent = `गलत! तपाईंले लेख्नुभयो: ${spelled} · Not quite — you wrote ${spelled}`;
+    sayParts(['गलत', ...fill.map(ti=>tiles[ti])], 100, k => highlightSlot(k-1));
+    setTimeout(()=>{ fill=[]; $('#wMsg').textContent=''; renderWord(); }, 3500);
+  }
+}
+$('#wSay').addEventListener('click', ()=>sayParts(WORDS[wi].s, 100, highlightSlot));
+$('#wReset').addEventListener('click', ()=>{ fill=[]; $('#wMsg').textContent=''; renderWord(); });
+$('#wNext').addEventListener('click', ()=>{ wi=(wi+1)%WORDS.length; loadWord(); $('#wMsg').textContent=''; renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); });
+
+// ---------- quiz ----------
+let quizCur = null, qScore = 0, qTotal = 0, qLocked = false;
+function newQ(){
+  qLocked = false;
+  const c = rand(CONS), m = rand(MATRAS);
+  const correct = c.ch + m[0];
+  const opts = new Set([correct]);
+  while(opts.size < 4){
+    const c2 = rand(CONS), m2 = rand(MATRAS);
+    opts.add(c2.ch + m2[0]);
+  }
+  quizCur = { form: correct, roman: romanOf(c,m) };
+  $('#qPrompt').textContent = quizCur.roman;
+  $('#qOpts').innerHTML = shuffle([...opts]).map((o,i)=>`<button data-v="${o}"><span class="num">${i+1}</span>${o}</button>`).join('');
+  $('#qMsg').textContent = '';
+  $('#qScore').textContent = `Score: ${qScore} / ${qTotal}`;
+  $('#qOpts').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>answer(b)));
+  say(quizCur.form);
+}
+function answer(btn){
+  if(qLocked) return;
+  qLocked = true; qTotal++;
+  const v = btn.dataset.v;
+  if(v === quizCur.form){
+    btn.classList.add('right'); qScore++; addStar();
+    $('#qMsg').className = 'msg good'; $('#qMsg').textContent = 'शाबास! Correct';
+    setTimeout(newQ, 1000);
+  } else {
+    btn.classList.add('wrong');
+    $('#qOpts').querySelectorAll('button').forEach(b=>{ if(b.dataset.v===quizCur.form) b.classList.add('right'); });
+    $('#qMsg').className = 'msg bad'; $('#qMsg').textContent = `Answer: ${quizCur.form}`;
+    setTimeout(newQ, 1600);
+  }
+  $('#qScore').textContent = `Score: ${qScore} / ${qTotal}`;
+}
+$('#qSay').addEventListener('click', ()=>{ if(quizCur) say(quizCur.form); });
+</script>
+</body>
+</html>
