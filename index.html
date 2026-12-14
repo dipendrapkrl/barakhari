@@ -425,7 +425,63 @@ let stars = store.get('ne-stars', 0);
 $('#stars').textContent = '⭐ ' + stars;
 function addStar(){ stars++; store.set('ne-stars', stars); $('#stars').textContent = '⭐ ' + stars; }
 
+// your recorded letter sounds (audio/01.mp3 ... audio/49.mp3); letters without a clip use the device voice
+const LETTER_AUDIO = {
+  'अ': 'audio/01.mp3',
+  'आ': 'audio/02.mp3',
+  'इ': 'audio/03.mp3',
+  'ई': 'audio/04.mp3',
+  'उ': 'audio/05.mp3',
+  'ऊ': 'audio/06.mp3',
+  'ऋ': 'audio/07.mp3',
+  'ए': 'audio/08.mp3',
+  'ऐ': 'audio/09.mp3',
+  'ओ': 'audio/10.mp3',
+  'औ': 'audio/11.mp3',
+  'अं': 'audio/12.mp3',
+  'अः': 'audio/13.mp3',
+  'क': 'audio/14.mp3',
+  'ख': 'audio/15.mp3',
+  'ग': 'audio/16.mp3',
+  'घ': 'audio/17.mp3',
+  'ङ': 'audio/18.mp3',
+  'च': 'audio/19.mp3',
+  'छ': 'audio/20.mp3',
+  'ज': 'audio/21.mp3',
+  'झ': 'audio/22.mp3',
+  'ञ': 'audio/23.mp3',
+  'ट': 'audio/24.mp3',
+  'ठ': 'audio/25.mp3',
+  'ड': 'audio/26.mp3',
+  'ढ': 'audio/27.mp3',
+  'ण': 'audio/28.mp3',
+  'त': 'audio/29.mp3',
+  'थ': 'audio/30.mp3',
+  'द': 'audio/31.mp3',
+  'ध': 'audio/32.mp3',
+  'न': 'audio/33.mp3',
+  'प': 'audio/34.mp3',
+  'फ': 'audio/35.mp3',
+  'ब': 'audio/36.mp3',
+  'भ': 'audio/37.mp3',
+  'म': 'audio/38.mp3',
+  'य': 'audio/39.mp3',
+  'र': 'audio/40.mp3',
+  'ल': 'audio/41.mp3',
+  'व': 'audio/42.mp3',
+  'श': 'audio/43.mp3',
+  'ष': 'audio/44.mp3',
+  'स': 'audio/45.mp3',
+  'ह': 'audio/46.mp3',
+  'क्ष': 'audio/47.mp3',
+  'त्र': 'audio/48.mp3',
+  'ज्ञ': 'audio/49.mp3'
+};
+function playAudio(src){
+  try{ speechSynthesis.cancel(); const a = new Audio(src); a.play().catch(()=>{}); }catch(e){}
+}
 function say(text){
+  if(LETTER_AUDIO[text]){ playAudio(LETTER_AUDIO[text]); return; }
   // ऐ is said as two long vowels, aa then ii, so it does not sound like Hindi आई
   if(text === 'ऐ'){ sayParts(['आ', 'ई'], 150); return; }
   text = SAY_AS[text] || text;
@@ -507,11 +563,18 @@ function sayParts(parts, gap = 100, onStep = null){
     speechSynthesis.cancel();
     const voices = speechSynthesis.getVoices();
     const v = pickVoice(voices);
-    if(!v) return;
     let i = 0;
     const next = () => {
       if(i >= parts.length){ if(onStep) onStep(-1); return; }
       if(onStep) onStep(i);
+      if(LETTER_AUDIO[parts[i]]){
+        const src = LETTER_AUDIO[parts[i++]];
+        const a = new Audio(src);
+        a.onended = () => setTimeout(next, gap);
+        a.onerror = () => setTimeout(next, gap);
+        a.play().catch(() => setTimeout(next, gap));
+        return;
+      }
       const u = new SpeechSynthesisUtterance(parts[i++]);
       if(v){ u.voice = v; u.lang = v.lang; } else { u.lang = 'ne-NP'; }
       u.rate = 0.75;
@@ -708,7 +771,7 @@ if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; f
 const ASPIRATED = 'खघछझठढथधफभ';
 // letters the voice pronounces wrongly are spoken as the sound they make: ण is said as "ada"
 const SAY_AS = { 'ण': 'अडअ' };
-function sayLetter(ch){ say(SAY_AS[ch] || (ASPIRATED.includes(ch) ? ch + 'अ' : ch)); }
+function sayLetter(ch){ if(LETTER_AUDIO[ch]) return say(ch); say(SAY_AS[ch] || (ASPIRATED.includes(ch) ? ch + 'अ' : ch)); }
 
 // ---------- letter quiz: side mode (off by default) shows which kid the answers face ----------
 let lqSideOn = false;
