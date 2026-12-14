@@ -192,6 +192,9 @@
   .card { position:relative; }
   .flag { position:absolute; top:6px; right:6px; font-size:.75rem; background:var(--acc3); color:#1a1326; border-radius:99px; padding:2px 8px; font-family:system-ui,sans-serif; font-weight:700; }
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e4572e">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <header>
@@ -909,5 +912,6 @@ function answer(btn){
 }
 $('#qSay').addEventListener('click', ()=>{ if(quizCur) say(quizCur.form); });
 </script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}</script>
 </body>
 </html>
