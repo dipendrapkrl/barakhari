@@ -1150,7 +1150,7 @@ function ldNew(){
   $('#ldMsg').textContent = '';
   $('#ldMsg').className = 'msg';
   ldRender();
-  say(ldWord.w);
+  sayParts(ldWord.s, 150);
 }
 function ldRender(){
   const n = ldWord.s.length;
@@ -1178,7 +1178,7 @@ function ldPick(t){
       $('#ldMsg').className = 'msg good';
       $('#ldMsg').textContent = `शाबास! ${ldWord.w} · ${ldWord.en} ⭐`;
       say('शाबास');
-      setTimeout(() => say(ldWord.w), 900);
+      setTimeout(() => sayParts(ldWord.s, 150), 900);
     }
   } else {
     t.classList.add('wrong');
@@ -1188,7 +1188,7 @@ function ldPick(t){
     setTimeout(() => t.classList.remove('wrong'), 500);
   }
 }
-$('#ldSay').addEventListener('click', () => { if(ldWord) say(ldWord.w); });
+$('#ldSay').addEventListener('click', () => { if(ldWord) sayParts(ldWord.s, 150); });
 $('#ldNext').addEventListener('click', ldNew);
 
 // ---------- numbers ----------
