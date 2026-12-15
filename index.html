@@ -993,7 +993,7 @@ function newQ(){
     opts.add(c2.ch + m2[0]);
   }
   quizCur = { form: correct, roman: romanOf(c,m) };
-  $('#qPrompt').textContent = quizCur.roman;
+  $('#qPrompt').textContent = '';
   $('#qOpts').innerHTML = shuffle([...opts]).map((o,i)=>`<button data-v="${o}"><span class="num">${i+1}</span>${o}</button>`).join('');
   $('#qMsg').textContent = '';
   $('#qScore').textContent = `Score: ${qScore} / ${qTotal}`;
