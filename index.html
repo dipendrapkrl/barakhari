@@ -30,7 +30,7 @@
   .chooser button { font:inherit; font-size:1.8rem; width:68px; height:68px; border-radius:12px; border:2px solid #eadfcb; background:#fff; cursor:pointer; }
   .chooser button.sel { background:var(--acc3); border-color:var(--acc3); }
   .bara { margin-top:14px; }
-  #balloon .bp-stage { position:relative; height:58vh; min-height:300px; overflow:hidden; border-radius:18px; margin-top:12px; background:linear-gradient(#bfe9ff,#f6fbff); }
+  #balloon .bp-stage, #catch .bp-stage { position:relative; height:58vh; min-height:300px; overflow:hidden; border-radius:18px; margin-top:12px; background:linear-gradient(#bfe9ff,#f6fbff); }
   .balloon { position:absolute; top:100%; width:clamp(56px, 14vw, 96px); aspect-ratio:0.81; border:none; border-radius:50% 50% 48% 48%; font:inherit; font-size:clamp(1.4rem, 5vw, 2.4rem); font-weight:700; color:#222; cursor:pointer; animation:bpRise linear infinite; box-shadow:inset -10px -12px 0 rgba(0,0,0,.08); }
   .balloon::after { content:''; position:absolute; left:50%; bottom:-22px; width:2px; height:22px; background:#777; }
   .balloon:focus { outline:4px solid #ffd166; outline-offset:3px; }
@@ -38,6 +38,15 @@
   .balloon.wrong { outline:4px solid #e63946; }
   @keyframes bpRise { from { top:100%; } to { top:-220px; } }
   @media (max-width: 700px) { #balloon .panel { padding:12px; } #balloon .prompt { font-size:2.4rem; } }
+  .fall { position:absolute; top:-15%; width:clamp(52px, 12vw, 84px); aspect-ratio:1; border:none; border-radius:50%; font:inherit; font-size:clamp(1.4rem, 5vw, 2.2rem); font-weight:700; color:#222; cursor:pointer; animation:ctFall linear forwards; box-shadow:inset -8px -10px 0 rgba(0,0,0,.08); }
+  .fall:focus { outline:4px solid #ffd166; outline-offset:3px; }
+  .fall.caught { opacity:0; transform:scale(1.8); transition:transform .3s, opacity .3s; pointer-events:none; }
+  .fall.wrong { outline:4px solid #e63946; }
+  @keyframes ctFall { from { top:-15%; } to { top:100%; } }
+  .ld-steps { display:flex; flex-direction:column-reverse; align-items:center; gap:8px; margin:14px 0; }
+  .rung { min-width:150px; padding:10px 18px; border-radius:12px; font-size:2rem; background:var(--card); border:2px dashed var(--muted); color:var(--muted); }
+  .rung.done { border:2px solid var(--good); color:var(--ink); background:#1f3b2c; }
+  .rung.now { border:2px solid var(--acc3); color:var(--acc3); }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
   .chart-wrap { overflow:auto; max-height:72vh; border-radius:14px; background:var(--card); box-shadow:0 3px 0 #0b0812; }
@@ -238,6 +247,8 @@
   <button data-tab="spell">🎤 Say the Letter</button>
   <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
   <button data-tab="balloon">🎈 बलुन · Balloon Pop</button>
+  <button data-tab="catch">🧺 अक्षर समात · Catch the Letter</button>
+  <button data-tab="ladder">🪜 शब्द सिँढी · Word Ladder</button>
   <button data-tab="quiz">खेल · Quiz</button>
   <button data-tab="nums">संख्या · Numbers</button>
   <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
@@ -329,6 +340,26 @@
       <div class="hint" id="bpScore">Score: 0</div>
     </div>
     <div class="bp-stage" id="bpStage"></div>
+  </section>
+  <section id="catch">
+    <div class="panel">
+      <div class="hint">Listen to the sound, then catch the falling letter that makes that sound.</div>
+      <div class="prompt" id="ctPrompt">🔊</div>
+      <div><button class="btn alt" id="ctSay">🔊 Hear again</button> <button class="btn alt repeatBtn"></button></div>
+      <div class="msg" id="ctMsg"></div>
+      <div class="hint" id="ctScore">Score: 0</div>
+    </div>
+    <div class="bp-stage" id="ctStage"></div>
+  </section>
+  <section id="ladder">
+    <div class="panel">
+      <div class="hint">Climb the word ladder: pick the next piece of the word.</div>
+      <div class="emoji" id="ldEmoji"></div>
+      <div class="ld-steps" id="ldSteps"></div>
+      <div class="bank" id="ldChoices"></div>
+      <div class="msg" id="ldMsg"></div>
+      <div><button class="btn alt" id="ldSay">🔊 Hear word</button> <button class="btn" id="ldNext">Next →</button></div>
+    </div>
   </section>
   <section id="quiz">
     <div class="panel">
@@ -697,10 +728,11 @@ function setRepeatBtn(){ document.querySelectorAll('.repeatBtn').forEach(b => { 
 setRepeatBtn();
 document.querySelectorAll('.repeatBtn').forEach(b => b.addEventListener('click', () => {
   repeatOn = !repeatOn; store.set('ne-repeat', repeatOn); setRepeatBtn();
-  if(!repeatOn){ lqStopRepeat(); bpStopRepeat(); return; }
+  if(!repeatOn){ lqStopRepeat(); bpStopRepeat(); ctStopRepeat(); return; }
   // turning repeat on starts the sound of the current question right away
   if(document.querySelector('#qletters.show')) $('#lqSay').click();
   if(document.querySelector('#balloon.show')) $('#bpSay').click();
+  if(document.querySelector('#catch.show')) $('#ctSay').click();
 }));
 let lqMode = 'vowel', lqCur = null, lqScore = 0, lqTotal = 0, lqLocked = false, lqTimer = null, lqRepeat = null;
 function lqStopRepeat(){ clearInterval(lqRepeat); lqRepeat = null; }
@@ -928,6 +960,7 @@ document.addEventListener('click', e => {
 document.querySelectorAll('nav button[data-tab]').forEach(b=>{
   b.addEventListener('click', ()=>{
     bpStopRepeat();
+    ctLeave();
     if(b.dataset.tab !== 'qletters'){ lqStopRepeat(); clearTimeout(lqTimer); try{ speechSynthesis.cancel(); }catch(e){} }
     document.querySelectorAll('nav button[data-tab]').forEach(x=>x.classList.toggle('active', x===b));
     showTabTitle(b);
@@ -935,6 +968,8 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     document.querySelectorAll('section').forEach(s=>s.classList.toggle('show', s.id===b.dataset.tab));
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
     if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
+    if(b.dataset.tab==='catch') ctEnter();
+    if(b.dataset.tab==='ladder' && !ldWord) ldNew();
     if(b.dataset.tab==='words'){ renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
   });
 });
@@ -1051,6 +1086,110 @@ function bpPop(b){
   }
 }
 $('#bpSay').addEventListener('click', () => { if(bpTarget && !bpLocked) bpStartSound(); });
+
+// ---------- catch the letter: letters fall, catch the one that makes the sound the voice says ----------
+let ctTarget = null, ctScore = 0, ctLocked = false, ctTimer = null, ctRepeat = null;
+function ctStopRepeat(){ clearInterval(ctRepeat); ctRepeat = null; }
+function ctStartSound(){
+  ctStopRepeat();
+  if(!ctTarget || ctLocked) return;
+  say(ctTarget.ch);
+  if(repeatOn) ctRepeat = setInterval(() => say(ctTarget.ch), 4000);
+}
+function ctNewTarget(){ ctTarget = rand(bpPool()); ctLocked = false; $('#ctMsg').textContent = ''; ctStartSound(); }
+function ctDrop(){
+  const stage = $('#ctStage');
+  // the target falls about one time in three, so there is always something to catch
+  const c = Math.random() < 0.33 ? ctTarget : rand(bpPool());
+  const b = document.createElement('button');
+  b.className = 'fall';
+  b.textContent = c.ch;
+  b.dataset.ch = c.ch;
+  b.style.left = (4 + Math.random() * 80) + '%';
+  b.style.background = rand(BP_COLORS);
+  b.style.animationDuration = (6 + Math.random() * 3) + 's';
+  b.addEventListener('click', () => ctCatch(b));
+  b.addEventListener('animationend', () => b.remove());
+  stage.appendChild(b);
+}
+function ctCatch(b){
+  if(ctLocked || !ctTarget) return;
+  if(b.dataset.ch === ctTarget.ch){
+    ctLocked = true; ctStopRepeat();
+    b.classList.add('caught');
+    ctScore++; addStar();
+    $('#ctScore').textContent = `Score: ${ctScore}`;
+    $('#ctMsg').className = 'msg good'; $('#ctMsg').textContent = 'शाबास! ⭐ Great job';
+    say('शाबास');
+    setTimeout(ctNewTarget, 1200);
+  } else {
+    b.classList.add('wrong');
+    $('#ctMsg').className = 'msg bad'; $('#ctMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
+    say(ctTarget.ch);
+    setTimeout(() => b.classList.remove('wrong'), 500);
+  }
+}
+function ctEnter(){
+  if(!ctTarget) ctNewTarget(); else ctStartSound();
+  if(!ctTimer) ctTimer = setInterval(ctDrop, 1400);
+}
+function ctLeave(){
+  clearInterval(ctTimer); ctTimer = null;
+  ctStopRepeat();
+  $('#ctStage').innerHTML = '';
+}
+$('#ctSay').addEventListener('click', () => { if(ctTarget && !ctLocked) ctStartSound(); });
+
+// ---------- word ladder: each rung is one piece of the word; climb by picking the next piece ----------
+let ldWord = null, ldStep = 0;
+function ldPieces(){ return [...new Set(WORDS.flatMap(w => w.s))]; }
+function ldNew(){
+  ldWord = rand(WORDS.filter(w => w.s && w.s.length >= 2));
+  ldStep = 0;
+  $('#ldEmoji').textContent = ldWord.em;
+  $('#ldMsg').textContent = '';
+  $('#ldMsg').className = 'msg';
+  ldRender();
+  say(ldWord.w);
+}
+function ldRender(){
+  const n = ldWord.s.length;
+  // rungs are drawn bottom-up: the first piece is at the bottom of the ladder
+  $('#ldSteps').innerHTML = ldWord.s.map((p, i) => {
+    const cls = i < ldStep ? 'done' : (i === ldStep ? 'now' : '');
+    return `<div class="rung ${cls}">${i < ldStep ? p : '?'}</div>`;
+  }).reverse().join('');
+  const correct = ldWord.s[ldStep];
+  const others = shuffle(ldPieces().filter(p => p !== correct)).slice(0, 2);
+  $('#ldChoices').innerHTML = shuffle([correct, ...others]).map(p => `<button class="tile" data-v="${p}">${p}</button>`).join('');
+  $('#ldChoices').querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => ldPick(t)));
+}
+function ldPick(t){
+  const correct = ldWord.s[ldStep];
+  if(t.dataset.v === correct){
+    ldStep++;
+    if(ldStep < ldWord.s.length){
+      say(correct);
+      ldRender();
+    } else {
+      addStar();
+      $('#ldSteps').innerHTML = ldWord.s.map(p => `<div class="rung done">${p}</div>`).reverse().join('');
+      $('#ldChoices').innerHTML = '';
+      $('#ldMsg').className = 'msg good';
+      $('#ldMsg').textContent = `शाबास! ${ldWord.w} · ${ldWord.en} ⭐`;
+      say('शाबास');
+      setTimeout(() => say(ldWord.w), 900);
+    }
+  } else {
+    t.classList.add('wrong');
+    $('#ldMsg').className = 'msg bad';
+    $('#ldMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
+    say(correct);
+    setTimeout(() => t.classList.remove('wrong'), 500);
+  }
+}
+$('#ldSay').addEventListener('click', () => { if(ldWord) say(ldWord.w); });
+$('#ldNext').addEventListener('click', ldNew);
 
 // ---------- numbers ----------
 $('#numGrid').innerHTML = NUM_GROUPS.map(g => `<h3 class="numhead">${g.t}</h3><div class="grid">` + g.items.map(n => `<button class="card" data-say="${n.w}"><span class="big">${toNe(n.d)}</span><span class="rom">${n.d}</span><span class="en">${n.w}</span></button>`).join('') + `</div>`).join('');
