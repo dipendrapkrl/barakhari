@@ -30,6 +30,15 @@
   .chooser button { font:inherit; font-size:1.8rem; width:68px; height:68px; border-radius:12px; border:2px solid #eadfcb; background:#fff; cursor:pointer; }
   .chooser button.sel { background:var(--acc3); border-color:var(--acc3); }
   .bara { margin-top:14px; }
+  .chart-wrap { overflow-x:auto; margin-top:18px; border-radius:14px; background:var(--panel,#fff); }
+  table.chart { border-collapse:collapse; width:100%; min-width:900px; }
+  table.chart th, table.chart td { border:1px solid rgba(128,128,128,.25); text-align:center; padding:6px 4px; }
+  table.chart th.vh { font-size:1.6rem; color:#e0603c; }
+  table.chart th.vr { font-size:.8rem; opacity:.7; font-weight:600; }
+  table.chart th.ch { position:sticky; left:0; background:var(--panel,#fff); font-size:1.8rem; color:#e0603c; min-width:70px; }
+  table.chart th.ch small { display:block; font-size:.75rem; opacity:.7; }
+  table.chart td button { all:unset; cursor:pointer; font-size:1.7rem; display:block; width:100%; padding:4px 0; }
+  table.chart td button:focus, table.chart td button:hover { background:rgba(224,96,60,.15); }
   .bara .card .big { font-size:2.8rem; }
   .panel { background:var(--card); border-radius:18px; padding:18px; box-shadow:0 3px 0 #eadfcb; text-align:center; }
   .slots { display:flex; gap:10px; justify-content:center; margin:14px 0; flex-wrap:wrap; }
@@ -244,6 +253,9 @@
       <div class="grid" id="forms"></div>
       <p class="hint">Each consonant gets 12 vowel signs (मात्रा). Tap any form to hear it.</p>
     </div>
+    <h2>Full chart · बाराखडी तालिका</h2>
+    <p class="hint">Every consonant with every vowel sign. Tap any box to hear it.</p>
+    <div class="chart-wrap"><table class="chart" id="chart"></table></div>
   </section>
 
   <section id="words" class="turn-left">
@@ -923,6 +935,20 @@ function renderForms(){
   $('#forms').querySelectorAll('.card').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
 }
 renderChooser(); renderForms();
+
+// full barakhari chart: independent vowel on top, consonant rows below
+const CHART_VOWELS = [
+  {v:'अ',r:'a',m:0},{v:'आ',r:'aa',m:1},{v:'इ',r:'i',m:2},{v:'ई',r:'ii',m:3},
+  {v:'उ',r:'u',m:4},{v:'ऊ',r:'uu',m:5},{v:'ए',r:'e',m:7},{v:'ऐ',r:'ai',m:8},
+  {v:'ओ',r:'o',m:9},{v:'औ',r:'au',m:10},{v:'अं',r:'am',m:11},{v:'अः',r:'ah',m:12}
+];
+$('#chart').innerHTML =
+  '<thead><tr><th class="ch"></th>' + CHART_VOWELS.map(v=>`<th class="vh">${v.v}<br><span class="vr">${v.r}</span></th>`).join('') + '</tr></thead>' +
+  '<tbody>' + CONS.filter(c=>c.ch).map(c =>
+    `<tr><th class="ch">${c.ch}<small>${c.r}</small></th>` +
+    CHART_VOWELS.map(v => { const f = c.ch + MATRAS[v.m][0]; return `<td><button data-say="${f}">${f}</button></td>`; }).join('') +
+    '</tr>').join('') + '</tbody>';
+$('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
 
 // ---------- numbers ----------
 $('#numGrid').innerHTML = NUMS.map(n => `<button class="card" data-say="${n.w}"><span class="big">${toNe(n.d)}</span><span class="rom">${n.d}</span><span class="en">${n.w}</span></button>`).join('');
