@@ -200,6 +200,7 @@
 <header>
   <h1>नेपाली बाराखडी · Nepali Barakhari Lab</h1>
   <select id="voiceSel" style="font:inherit;font-size:1rem;max-width:45vw;padding:6px;border-radius:8px"></select>
+  <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="default">Default voice</option><option value="author">Author voice</option></select>
   <div id="stars">⭐ 0</div>
 </header>
 <div class="msg" id="voiceNote" style="text-align:center"></div>
@@ -480,8 +481,10 @@ const LETTER_AUDIO = {
 function playAudio(src){
   try{ speechSynthesis.cancel(); const a = new Audio(src); a.play().catch(()=>{}); }catch(e){}
 }
+// 'author' plays the recorded clips; 'default' uses the device voice
+let soundMode = store.get('ne-sound', 'author');
 function say(text){
-  if(LETTER_AUDIO[text]){ playAudio(LETTER_AUDIO[text]); return; }
+  if(soundMode === 'author' && LETTER_AUDIO[text]){ playAudio(LETTER_AUDIO[text]); return; }
   // ऐ is said as two long vowels, aa then ii, so it does not sound like Hindi आई
   if(text === 'ऐ'){ sayParts(['आ', 'ई'], 150); return; }
   text = SAY_AS[text] || text;
@@ -567,7 +570,7 @@ function sayParts(parts, gap = 100, onStep = null){
     const next = () => {
       if(i >= parts.length){ if(onStep) onStep(-1); return; }
       if(onStep) onStep(i);
-      if(LETTER_AUDIO[parts[i]]){
+      if(soundMode === 'author' && LETTER_AUDIO[parts[i]]){
         const src = LETTER_AUDIO[parts[i++]];
         const a = new Audio(src);
         a.onended = () => setTimeout(next, gap);
@@ -771,7 +774,7 @@ if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; f
 const ASPIRATED = 'खघछझठढथधफभ';
 // letters the voice pronounces wrongly are spoken as the sound they make: ण is said as "ada"
 const SAY_AS = { 'ण': 'अडअ' };
-function sayLetter(ch){ if(LETTER_AUDIO[ch]) return say(ch); say(SAY_AS[ch] || (ASPIRATED.includes(ch) ? ch + 'अ' : ch)); }
+function sayLetter(ch){ if(soundMode === 'author' && LETTER_AUDIO[ch]) return say(ch); say(SAY_AS[ch] || (ASPIRATED.includes(ch) ? ch + 'अ' : ch)); }
 
 // ---------- letter quiz: side mode (off by default) shows which kid the answers face ----------
 let lqSideOn = false;
@@ -784,6 +787,11 @@ function applySide(){
   $('#lqTurnBtn').textContent = lqSideOn ? 'Side mode: On' : 'Side mode: Off';
 }
 applySide();
+
+// sound choice: author recordings or the device voice
+const soundSel = document.getElementById('soundSel');
+soundSel.value = soundMode;
+soundSel.addEventListener('change', e => { soundMode = e.target.value; store.set('ne-sound', soundMode); });
 
 // ---------- tabs ----------
 document.getElementById('menuBtn').addEventListener('click', () => {
