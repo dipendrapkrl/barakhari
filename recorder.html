@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barakhari Recorder</title>
+<style>
+  :root { --bg:#14101f; --card:#241d33; --ink:#f3eefc; --muted:#a79cc0; --acc:#ff7a4d; --acc2:#2fd0c3; --good:#4cd27a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Noto Sans Devanagari', system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:1rem; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 12px; border-bottom:1px solid #3a3050; }
+  h1 { font-size:1.1rem; margin:0 0 6px; }
+  .now { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  #label { font-size:2.4rem; min-width:3em; }
+  button { font:inherit; border:none; border-radius:10px; cursor:pointer; min-height:44px; }
+  .btn { background:var(--acc2); color:#14101f; padding:10px 16px; font-weight:700; }
+  .btn.alt { background:#3a3050; color:var(--ink); }
+  #status { color:var(--muted); font-size:.95rem; margin-top:6px; min-height:1.2em; }
+  #count { color:var(--muted); font-size:.95rem; }
+  main { padding:10px 12px 60px; }
+  h2 { font-size:1rem; color:var(--acc2); margin:16px 0 8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:8px; }
+  .t { background:var(--card); color:var(--ink); font-size:1.5rem; padding:8px 4px; position:relative; box-shadow:0 2px 0 #0b0812; }
+  .t.done { background:#17392f; }
+  .t.done::after { content:'✓'; position:absolute; top:2px; right:5px; font-size:.75rem; color:var(--good); }
+  .t.cur { outline:3px solid var(--acc); }
+  .t.rec { background:var(--acc); color:#14101f; }
+  .row { display:grid; grid-template-columns:44px repeat(12, minmax(40px,1fr)); gap:6px; align-items:center; margin-bottom:6px; }
+  .row .head { font-size:1.4rem; text-align:center; color:var(--acc3, #ffc94a); }
+  .row .t { font-size:1.25rem; padding:6px 2px; }
+  @media (max-width: 600px) { .row { grid-template-columns:36px repeat(12, minmax(28px,1fr)); gap:4px; } .row .t { font-size:1rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>बाराखडी रेकर्डर · Recorder</h1>
+  <div class="now">
+    <span id="label">अ</span>
+    <button class="btn" id="recBtn">● Record</button>
+    <button class="btn alt" id="zipBtn">Download zip</button>
+  </div>
+  <div id="count"></div>
+  <div id="status">Tap a letter, or press Record. Each one records for 2 seconds, then the next one is selected. Keep this page open.</div>
+</header>
+<main>
+  <h2>स्वर · Vowels and व्यञ्जन · Consonants (49)</h2>
+  <div class="grid" id="letters"></div>
+  <h2>बाराखडी · Barakhari (36 × 12)</h2>
+  <div id="bara"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const VOW = ['अ','आ','इ','ई','उ','ऊ','ऋ','ए','ऐ','ओ','औ','अं','अः'];
+const CONS = ['क','ख','ग','घ','ङ','च','छ','ज','झ','ञ','ट','ठ','ड','ढ','ण','त','थ','द','ध','न','प','फ','ब','भ','म','य','र','ल','व','श','ष','स','ह','क्ष','त्र','ज्ञ'];
+const MAT = [['ा','aa'],['ि','i'],['ी','ii'],['ु','u'],['ू','uu'],['ृ','ri'],['े','e'],['ै','ai'],['ो','o'],['ौ','au'],['ं','am'],['ः','ah']];
+const pad = n => String(n).padStart(2, '0');
+
+// every item to record, with the file name it will get in the zip
+const items = [];
+VOW.forEach((ch, i) => items.push({ id: `L${pad(i+1)}`, label: ch, group: 'letter' }));
+CONS.forEach((ch, i) => items.push({ id: `L${pad(VOW.length+i+1)}`, label: ch, group: 'letter' }));
+CONS.forEach((c, ci) => MAT.forEach((m, mi) => items.push({ id: `B${pad(ci+1)}-${pad(mi+1)}`, label: c + m[0], group: 'bara' })));
+
+const clips = new Map();   // id -> { blob, ext }
+let cur = 0, busy = false, stream = null;
+const $ = s => document.querySelector(s);
+const idxOf = new Map(items.map((it, i) => [it.id, i]));
+
+function status(t){ $('#status').textContent = t; }
+function renderCount(){ $('#count').textContent = `${clips.size} of ${items.length} recorded`; }
+
+function buildGrid(){
+  $('#letters').innerHTML = items.filter(it => it.group === 'letter')
+    .map(it => `<button class="t" data-id="${it.id}">${it.label}</button>`).join('');
+  let html = '';
+  CONS.forEach((c, ci) => {
+    html += `<div class="row"><div class="head">${c}</div>` +
+      MAT.map((m, mi) => { const id = `B${pad(ci+1)}-${pad(mi+1)}`; return `<button class="t" data-id="${id}">${c + m[0]}</button>`; }).join('') +
+      `</div>`;
+  });
+  $('#bara').innerHTML = html;
+  document.querySelectorAll('button.t').forEach(b => b.addEventListener('click', () => recordItem(idxOf.get(b.dataset.id))));
+}
+
+function render(){
+  document.querySelectorAll('button.t').forEach(b => {
+    const i = idxOf.get(b.dataset.id);
+    b.classList.toggle('done', clips.has(b.dataset.id));
+    b.classList.toggle('cur', i === cur);
+    b.classList.toggle('rec', busy && i === cur);
+  });
+  $('#label').textContent = items[cur].label;
+  $('#recBtn').disabled = busy;
+  renderCount();
+}
+
+async function ensureStream(){
+  if(!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  return stream;
+}
+
+function recordItem(i){
+  if(busy || i === undefined) return;
+  busy = true; cur = i; render();
+  ensureStream().then(s => {
+    const mr = new MediaRecorder(s);
+    const chunks = [];
+    mr.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+    mr.onstop = () => {
+      const type = mr.mimeType || 'audio/webm';
+      clips.set(items[i].id, { blob: new Blob(chunks, { type }), ext: type.includes('mp4') ? 'm4a' : 'webm' });
+      busy = false;
+      if(i + 1 < items.length) cur = i + 1;
+      status(`Saved ${items[i].label}. Next: ${items[cur].label}`);
+      render();
+    };
+    mr.start();
+    status(`Recording ${items[i].label}…`);
+    setTimeout(() => { if(mr.state !== 'inactive') mr.stop(); }, 2200);
+  }).catch(() => {
+    busy = false; render();
+    status('Microphone is not allowed here. Allow it in the browser settings, then try again.');
+  });
+}
+
+async function downloadZip(){
+  if(!clips.size){ status('Nothing recorded yet.'); return; }
+  const zip = new JSZip();
+  const manifest = [];
+  for(const it of items){
+    const c = clips.get(it.id);
+    if(!c) continue;
+    const file = `${it.id}.${c.ext}`;
+    zip.file(file, c.blob);
+    manifest.push({ file, text: it.label, group: it.group });
+  }
+  zip.file('manifest.json', JSON.stringify(manifest, null, 1));
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'barakhari-recordings.zip';
+  document.body.appendChild(a); a.click(); a.remove();
+  status(`Zip ready with ${clips.size} recordings.`);
+}
+
+$('#recBtn').addEventListener('click', () => recordItem(cur));
+$('#zipBtn').addEventListener('click', downloadZip);
+window.addEventListener('beforeunload', e => { if(clips.size){ e.preventDefault(); e.returnValue = ''; } });
+buildGrid();
+render();
+</script>
+</body>
+</html>
