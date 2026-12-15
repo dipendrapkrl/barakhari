@@ -39,6 +39,11 @@
   table.chart th.ch small { display:block; font-size:.75rem; opacity:.7; }
   table.chart td button { all:unset; cursor:pointer; font-size:1.7rem; display:block; width:100%; padding:4px 0; }
   table.chart td button:focus, table.chart td button:hover { background:rgba(224,96,60,.15); }
+  table.chart td.hl-row, table.chart th.hl-row { background:rgba(224,96,60,.10); }
+  table.chart td.hl-col, table.chart th.hl-col { background:rgba(224,96,60,.10); }
+  table.chart td.hl-cell { background:rgba(224,96,60,.35); }
+  .chart-formula { font-size:1.6rem; text-align:center; margin:12px 0 4px; min-height:2.2rem; }
+  .chart-formula .rom { font-size:1rem; opacity:.7; margin-left:6px; }
   .bara .card .big { font-size:2.8rem; }
   .panel { background:var(--card); border-radius:18px; padding:18px; box-shadow:0 3px 0 #eadfcb; text-align:center; }
   .slots { display:flex; gap:10px; justify-content:center; margin:14px 0; flex-wrap:wrap; }
@@ -254,7 +259,8 @@
       <p class="hint">Each consonant gets 12 vowel signs (मात्रा). Tap any form to hear it.</p>
     </div>
     <h2>Full chart · बाराखडी तालिका</h2>
-    <p class="hint">Every consonant with every vowel sign. Tap any box to hear it.</p>
+    <p class="hint">Top row: vowel and its sign (मात्रा). Left column: consonant. Tap any box to hear it and see how it is built.</p>
+    <div class="chart-formula" id="chartFormula"></div>
     <div class="chart-wrap"><table class="chart" id="chart"></table></div>
   </section>
 
@@ -943,12 +949,24 @@ const CHART_VOWELS = [
   {v:'ओ',r:'o',m:9},{v:'औ',r:'au',m:10},{v:'अं',r:'am',m:11},{v:'अः',r:'ah',m:12}
 ];
 $('#chart').innerHTML =
-  '<thead><tr><th class="ch"></th>' + CHART_VOWELS.map(v=>`<th class="vh">${v.v}<br><span class="vr">${v.r}</span></th>`).join('') + '</tr></thead>' +
+  '<thead><tr><th class="ch"></th>' + CHART_VOWELS.map((v,vi)=>`<th class="vh" data-col="${vi}">${v.v}<br><span class="vr">${MATRAS[v.m][0] ? '◌'+MATRAS[v.m][0] : 'inherent'}</span><br><span class="vr">${v.r}</span></th>`).join('') + '</tr></thead>' +
   '<tbody>' + CONS.filter(c=>c.ch).map(c =>
-    `<tr><th class="ch">${c.ch}<small>${c.r}</small></th>` +
-    CHART_VOWELS.map(v => { const f = c.ch + MATRAS[v.m][0]; return `<td><button data-say="${f}">${f}</button></td>`; }).join('') +
+    `<tr><th class="ch" data-row="${CONS.indexOf(c)}">${c.ch}<small>${c.r}</small></th>` +
+    CHART_VOWELS.map((v,vi) => { const f = c.ch + MATRAS[v.m][0]; return `<td data-row="${CONS.indexOf(c)}" data-col="${vi}"><button data-say="${f}" data-ci="${CONS.indexOf(c)}" data-vi="${vi}">${f}</button></td>`; }).join('') +
     '</tr>').join('') + '</tbody>';
-$('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
+$('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>{
+  const ci = +b.dataset.ci, vi = +b.dataset.vi, c = CONS[ci], v = CHART_VOWELS[vi];
+  const f = b.dataset.say;
+  // highlight the row (consonant) and column (vowel sign) this box belongs to
+  $('#chart').querySelectorAll('.hl-row,.hl-col,.hl-cell').forEach(x=>x.classList.remove('hl-row','hl-col','hl-cell'));
+  $('#chart').querySelectorAll(`[data-row="${ci}"]`).forEach(x=>x.classList.add('hl-row'));
+  $('#chart').querySelectorAll(`[data-col="${vi}"]`).forEach(x=>x.classList.add('hl-col'));
+  b.closest('td').classList.add('hl-cell');
+  // formula: consonant + vowel sign = letter
+  const sign = MATRAS[v.m][0];
+  $('#chartFormula').innerHTML = `<b>${c.ch}</b>${sign ? ' + <b>◌'+sign+'</b>' : ''} = <b>${f}</b><span class="rom">${romanOf(c, MATRAS[v.m])}</span>`;
+  say(f);
+}));
 
 // ---------- numbers ----------
 $('#numGrid').innerHTML = NUMS.map(n => `<button class="card" data-say="${n.w}"><span class="big">${toNe(n.d)}</span><span class="rom">${n.d}</span><span class="en">${n.w}</span></button>`).join('');
