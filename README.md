@@ -1,0 +1,65 @@
+# नेपाली बाह्रखरी · Nepali Barakhari Lab
+
+A simple, free web page that teaches Nepali letters (वर्णमाला) and the barakhari (बाह्रखरी) to children. It works in any modern browser on phones, tablets, computers and TV browsers.
+
+**Live page:** https://dipendrapkrl.github.io/barakhari/
+
+## Features
+
+### Tabs
+- **अक्षर · Letters:** all vowels and consonants, each with a picture word. Tap a letter to hear it and then its example word.
+- **बाह्रखरी · Barakhari:**
+  - *Build a letter:* pick a consonant, then a vowel sign, and see the combined letter (for example क + ि = कि).
+  - *Pick a consonant:* all 12 vowel signs for one consonant. Tap any form to hear it.
+  - *Full chart:* every consonant with every vowel sign in one table. Tap any box to hear it.
+- **शब्द · Build Words:** put the syllables of a word in order using puzzle tiles. Each word has a picture.
+- **🎤 Say the Letter:** the child says the letter out loud and the page checks it. Matching is tolerant of small differences.
+- **✨ अक्षर खेल · Letter Quiz:** listen to the sound and pick the matching letter. The sound repeats every 2 seconds until answered. Optional side mode shows which child's turn it is.
+- **🎈 बेलुन · Balloon Pop:** listen to the letter and pop the balloon that shows it. Wrong taps are allowed and cost no points.
+- **खेल · Quiz:** listen to a barakhari sound and pick the right written form.
+- **संख्या · Numbers:** numbers in four groups: 1–20, 10–100, 100–1000 and 1000–10000. Each card shows Devanagari digits, Arabic digits and the Nepali word.
+
+### Sound
+- **Default voice:** uses the device's Nepali text-to-speech voice. If the device has no Nepali voice, a Hindi voice is used.
+- **Author voice:** plays recorded audio of each letter and combination.
+- **Modded author voice:** the same recordings with a crisper sound added in the browser.
+- Compound syllables are spoken in parts with short pauses, so a word can be sounded out.
+
+### Other
+- **Stars:** each correct answer earns a ⭐, which is saved on the device.
+- **Phone and tablet layouts:** a menu button on phones, and layouts that scale for tablets.
+- **TV remote support:** arrow keys move between items, Enter selects, and number keys 1–9 pick quiz options.
+- **Dark theme:** the page uses a dark colour scheme.
+- **Install as an app:** add it to your home screen from the browser, and it works offline after the first visit.
+- **Clear cache:** in the menu, to reset the saved app files if something looks out of date.
+
+## Run it locally
+
+No build step is needed. Open `index.html` in a browser, or serve the folder with any static server:
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | The whole learning page (HTML, CSS and JavaScript in one file) |
+| `audio/` | Recorded letters (`01.mp3`–`49.mp3`) and barakhari combinations (`bara/B##-##.mp3`) |
+| `recorder.html` | Recording page for adding or replacing sounds. It downloads a zip with a `manifest.json` |
+| `manifest.json`, `sw.js`, `icons/` | Install-as-app and offline support |
+
+## Adding or replacing recordings
+
+1. Open `recorder.html`, tap a tile to record it, and listen back with **Play**.
+2. Download the zip. It contains the recordings and a `manifest.json` listing them.
+3. Convert the clips to `audio/` (trimmed, mono MP3) and commit the changes.
+
+Letters without a recording fall back to the device voice.
+
+## Notes
+
+- Nepali voice quality depends on the device. For the best sound, use the **Author voice** setting or record the clips.
+- The page has no sign-in. Progress (stars) is saved only on the device.
