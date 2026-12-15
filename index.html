@@ -535,10 +535,7 @@ function robotChainInput(){
   for(let i = 0; i < curve.length; i++){ const x = i * 2 / curve.length - 1; curve[i] = Math.tanh(3 * x) / Math.tanh(3); }
   shaper.curve = curve; shaper.oversample = '4x';                                              // light edge
   const comp = robotCtx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.2;
-  const trem = robotCtx.createGain(); trem.gain.value = 0.65;                                 // buzzy robotic tremolo
-  const lfo = robotCtx.createOscillator(); lfo.frequency.value = 50;
-  const lfoDepth = robotCtx.createGain(); lfoDepth.gain.value = 0.35;
-  lfo.connect(lfoDepth); lfoDepth.connect(trem.gain); lfo.start();
+  const trem = robotCtx.createGain(); trem.gain.value = 1;                                    // no wobble
   robotIn = hp;
   hp.connect(presence); presence.connect(shaper); shaper.connect(comp); comp.connect(trem); trem.connect(robotCtx.destination);
   return robotIn;
