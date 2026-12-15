@@ -688,7 +688,13 @@ function sayParts(parts, gap = 100, onStep = null){
 let repeatOn = store.get('ne-repeat', true);
 function setRepeatBtn(){ document.querySelectorAll('.repeatBtn').forEach(b => { b.textContent = '🔁 Repeat: ' + (repeatOn ? 'On' : 'Off'); b.classList.toggle('on', repeatOn); }); }
 setRepeatBtn();
-document.querySelectorAll('.repeatBtn').forEach(b => b.addEventListener('click', () => { repeatOn = !repeatOn; store.set('ne-repeat', repeatOn); setRepeatBtn(); if(!repeatOn){ lqStopRepeat(); bpStopRepeat(); } }));
+document.querySelectorAll('.repeatBtn').forEach(b => b.addEventListener('click', () => {
+  repeatOn = !repeatOn; store.set('ne-repeat', repeatOn); setRepeatBtn();
+  if(!repeatOn){ lqStopRepeat(); bpStopRepeat(); return; }
+  // turning repeat on starts the sound of the current question right away
+  if(document.querySelector('#qletters.show')) $('#lqSay').click();
+  if(document.querySelector('#balloon.show')) $('#bpSay').click();
+}));
 let lqMode = 'vowel', lqCur = null, lqScore = 0, lqTotal = 0, lqLocked = false, lqTimer = null, lqRepeat = null;
 function lqStopRepeat(){ clearInterval(lqRepeat); lqRepeat = null; }
 function lqPool(){ return lqMode === 'vowel' ? VOWELS : lqMode === 'cons' ? CONS : [...VOWELS, ...CONS]; }
