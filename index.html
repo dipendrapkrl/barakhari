@@ -30,13 +30,14 @@
   .chooser button { font:inherit; font-size:1.8rem; width:68px; height:68px; border-radius:12px; border:2px solid #eadfcb; background:#fff; cursor:pointer; }
   .chooser button.sel { background:var(--acc3); border-color:var(--acc3); }
   .bara { margin-top:14px; }
-  #balloon .bp-stage { position:relative; height:62vh; min-height:340px; overflow:hidden; border-radius:18px; margin-top:12px; background:linear-gradient(#bfe9ff,#f6fbff); }
-  .balloon { position:absolute; top:100%; width:84px; height:104px; border:none; border-radius:50% 50% 48% 48%; font:inherit; font-size:2.2rem; font-weight:700; color:#222; cursor:pointer; animation:bpRise linear infinite; box-shadow:inset -10px -12px 0 rgba(0,0,0,.08); }
+  #balloon .bp-stage { position:relative; height:58vh; min-height:300px; overflow:hidden; border-radius:18px; margin-top:12px; background:linear-gradient(#bfe9ff,#f6fbff); }
+  .balloon { position:absolute; top:100%; width:clamp(56px, 14vw, 96px); aspect-ratio:0.81; border:none; border-radius:50% 50% 48% 48%; font:inherit; font-size:clamp(1.4rem, 5vw, 2.4rem); font-weight:700; color:#222; cursor:pointer; animation:bpRise linear infinite; box-shadow:inset -10px -12px 0 rgba(0,0,0,.08); }
   .balloon::after { content:''; position:absolute; left:50%; bottom:-22px; width:2px; height:22px; background:#777; }
   .balloon:focus { outline:4px solid #ffd166; outline-offset:3px; }
   .balloon.popped { opacity:0; transform:scale(1.8); transition:transform .3s, opacity .3s; pointer-events:none; }
   .balloon.wrong { outline:4px solid #e63946; }
-  @keyframes bpRise { from { top:100%; } to { top:-130px; } }
+  @keyframes bpRise { from { top:100%; } to { top:-20%; } }
+  @media (max-width: 700px) { #balloon .panel { padding:12px; } #balloon .prompt { font-size:2.4rem; } }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   .chart-wrap { overflow-x:auto; margin-top:18px; border-radius:14px; background:var(--panel,#fff); }
   table.chart { border-collapse:collapse; width:100%; min-width:900px; }
@@ -1015,7 +1016,7 @@ function bpSpawn(){
     b.className = 'balloon';
     b.dataset.ch = c.ch;
     b.textContent = c.ch;
-    b.style.left = (3 + i * 15.5 + Math.random() * 4) + '%';
+    b.style.left = (2 + i * 16 + Math.random() * 2) + '%';   // six columns, so balloons never overlap on a phone
     b.style.background = BP_COLORS[i % BP_COLORS.length];
     b.style.animationDuration = (10 + Math.random() * 6) + 's';
     b.style.animationDelay = (-Math.random() * 12) + 's';
