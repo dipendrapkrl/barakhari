@@ -30,6 +30,13 @@
   .chooser button { font:inherit; font-size:1.8rem; width:68px; height:68px; border-radius:12px; border:2px solid #eadfcb; background:#fff; cursor:pointer; }
   .chooser button.sel { background:var(--acc3); border-color:var(--acc3); }
   .bara { margin-top:14px; }
+  #balloon .bp-stage { position:relative; height:62vh; min-height:340px; overflow:hidden; border-radius:18px; margin-top:12px; background:linear-gradient(#bfe9ff,#f6fbff); }
+  .balloon { position:absolute; top:100%; width:84px; height:104px; border:none; border-radius:50% 50% 48% 48%; font:inherit; font-size:2.2rem; font-weight:700; color:#222; cursor:pointer; animation:bpRise linear infinite; box-shadow:inset -10px -12px 0 rgba(0,0,0,.08); }
+  .balloon::after { content:''; position:absolute; left:50%; bottom:-22px; width:2px; height:22px; background:#777; }
+  .balloon:focus { outline:4px solid #ffd166; outline-offset:3px; }
+  .balloon.popped { opacity:0; transform:scale(1.8); transition:transform .3s, opacity .3s; pointer-events:none; }
+  .balloon.wrong { outline:4px solid #e63946; }
+  @keyframes bpRise { from { top:100%; } to { top:-130px; } }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   .chart-wrap { overflow-x:auto; margin-top:18px; border-radius:14px; background:var(--panel,#fff); }
   table.chart { border-collapse:collapse; width:100%; min-width:900px; }
@@ -224,6 +231,7 @@
   <button data-tab="words">शब्द · Build Words</button>
   <button data-tab="spell">🎤 Say the Letter</button>
   <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
+  <button data-tab="balloon">🎈 बेलुन · Balloon Pop</button>
   <button data-tab="quiz">खेल · Quiz</button>
   <button data-tab="nums">संख्या · Numbers</button>
   <button id="clearBtn" class="clear-menu">Clear cache</button>
@@ -303,6 +311,16 @@
   </section>
   <section id="nums">
     <div id="numGrid"></div>
+  </section>
+  <section id="balloon">
+    <div class="panel">
+      <div class="hint">Listen to the sound, then pop the balloon with that letter.</div>
+      <div class="prompt" id="bpPrompt">🔊</div>
+      <div><button class="btn alt" id="bpSay">🔊 Hear again</button></div>
+      <div class="msg" id="bpMsg"></div>
+      <div class="hint" id="bpScore">Score: 0</div>
+    </div>
+    <div class="bp-stage" id="bpStage"></div>
   </section>
   <section id="quiz">
     <div class="panel">
@@ -884,6 +902,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     document.getElementById('mainNav').classList.remove('open');
     document.querySelectorAll('section').forEach(s=>s.classList.toggle('show', s.id===b.dataset.tab));
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
+    if(b.dataset.tab==='balloon' && !bpTarget) bpNewTarget();
     if(b.dataset.tab==='words'){ renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
   });
 });
@@ -943,6 +962,56 @@ $('#chart').innerHTML =
     CHART_VOWELS.map(v => { const f = c.ch + MATRAS[v.m][0]; return `<td><button data-say="${f}">${f}</button></td>`; }).join('') +
     '</tr>').join('') + '</tbody>';
 $('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
+
+// ---------- balloon pop: the voice says a letter, kids pop the balloon that shows it ----------
+let bpTarget = null, bpScore = 0, bpLocked = false;
+const BP_COLORS = ['#ff6b6b','#ffd166','#06d6a0','#4cc9f0','#b388ff','#ff9f1c'];
+function bpPool(){ return [...VOWELS, ...CONS].filter(c => c.ch); }
+function bpNewTarget(){
+  bpTarget = rand(bpPool());
+  bpLocked = false;
+  $('#bpMsg').textContent = '';
+  say(bpTarget.ch);
+  bpSpawn();
+}
+function bpSpawn(){
+  const stage = $('#bpStage');
+  stage.innerHTML = '';
+  const pool = bpPool();
+  const picks = [];
+  while(picks.length < 6){ const c = rand(pool); if(!picks.includes(c) && c !== bpTarget) picks.push(c); }
+  picks[0] = bpTarget;                       // the target is always on the stage
+  picks.sort(() => Math.random() - 0.5);
+  picks.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'balloon';
+    b.dataset.ch = c.ch;
+    b.textContent = c.ch;
+    b.style.left = (3 + i * 15.5 + Math.random() * 4) + '%';
+    b.style.background = BP_COLORS[i % BP_COLORS.length];
+    b.style.animationDuration = (10 + Math.random() * 6) + 's';
+    b.style.animationDelay = (-Math.random() * 12) + 's';
+    b.addEventListener('click', () => bpPop(b));
+    stage.appendChild(b);
+  });
+}
+function bpPop(b){
+  if(bpLocked || !bpTarget) return;
+  if(b.dataset.ch === bpTarget.ch){
+    bpLocked = true; bpScore++; addStar();
+    b.classList.add('popped');
+    $('#bpScore').textContent = `Score: ${bpScore}`;
+    $('#bpMsg').className = 'msg good'; $('#bpMsg').textContent = 'शाबास! ⭐ Great job';
+    say('शाबास');
+    setTimeout(bpNewTarget, 1500);
+  } else {
+    b.classList.add('wrong');
+    $('#bpMsg').className = 'msg bad'; $('#bpMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
+    say(bpTarget.ch);
+    setTimeout(() => b.classList.remove('wrong'), 600);
+  }
+}
+$('#bpSay').addEventListener('click', () => { if(bpTarget) say(bpTarget.ch); });
 
 // ---------- numbers ----------
 $('#numGrid').innerHTML = NUM_GROUPS.map(g => `<h3 class="numhead">${g.t}</h3><div class="grid">` + g.items.map(n => `<button class="card" data-say="${n.w}"><span class="big">${toNe(n.d)}</span><span class="rom">${n.d}</span><span class="en">${n.w}</span></button>`).join('') + `</div>`).join('');
