@@ -201,6 +201,7 @@
   <h1>नेपाली बाराखडी · Nepali Barakhari Lab</h1>
   <select id="voiceSel" style="font:inherit;font-size:1rem;max-width:45vw;padding:6px;border-radius:8px"></select>
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="default">Default voice</option><option value="author">Author voice</option></select>
+  <button id="clearBtn" style="font:inherit;font-size:1rem;padding:6px 10px;border-radius:8px;border:none;background:#3a3050;color:#f3eefc">Clear cache</button>
   <div id="stars">⭐ 0</div>
 </header>
 <div class="msg" id="voiceNote" style="text-align:center"></div>
@@ -799,6 +800,15 @@ function applySide(){
   $('#lqTurnBtn').textContent = lqSideOn ? 'Side mode: On' : 'Side mode: Off';
 }
 applySide();
+
+// clear the saved copies of the page and sounds, then reload (stars and settings are kept)
+document.getElementById('clearBtn').addEventListener('click', async () => {
+  try{
+    if('serviceWorker' in navigator){ const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); }
+    if('caches' in window){ const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); }
+  }catch(e){}
+  location.reload();
+});
 
 // sound choice: author recordings or the device voice
 const soundSel = document.getElementById('soundSel');
