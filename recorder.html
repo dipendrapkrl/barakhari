@@ -25,6 +25,7 @@
   .t.done::after { content:'✓'; position:absolute; top:2px; right:5px; font-size:.75rem; color:var(--good); }
   .t.cur { outline:3px solid var(--acc); }
   .t.rec { background:var(--acc); color:#14101f; }
+  .t.play { background:#ffc94a; color:#14101f; box-shadow:0 0 0 4px rgba(255,201,74,.5); }
   .row { display:grid; grid-template-columns:44px repeat(12, minmax(40px,1fr)); gap:6px; align-items:center; margin-bottom:6px; }
   .row .head { font-size:1.4rem; text-align:center; color:var(--acc3, #ffc94a); }
   .row .t { font-size:1.25rem; padding:6px 2px; }
@@ -65,7 +66,7 @@ CONS.forEach((ch, i) => items.push({ id: `L${pad(VOW.length+i+1)}`, label: ch, g
 CONS.forEach((c, ci) => MAT.forEach((m, mi) => items.push({ id: `B${pad(ci+1)}-${pad(mi+1)}`, label: c + m[0], group: 'bara' })));
 
 const clips = new Map();   // id -> { blob, ext }
-let cur = 0, busy = false, stream = null;
+let cur = 0, busy = false, stream = null, activeMr = null;
 const $ = s => document.querySelector(s);
 const idxOf = new Map(items.map((it, i) => [it.id, i]));
 
@@ -112,6 +113,7 @@ function recordItem(i){
   if(clips.has(items[i].id)) status(`Re-recording ${items[i].label} (replaces the old one)`);
   ensureStream().then(s => {
     const mr = new MediaRecorder(s);
+    activeMr = mr;
     const chunks = [];
     mr.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
     mr.onstop = () => {
@@ -153,10 +155,17 @@ async function downloadZip(){
 
 $('#recBtn').addEventListener('click', () => recordItem(cur));
 $('#playBtn').addEventListener('click', () => {
+  // playing stops any recording in progress (what was captured so far is kept)
+  if(activeMr && activeMr.state !== 'inactive') activeMr.stop();
   const c = clips.get(items[cur].id);
   if(!c){ status(`${items[cur].label} is not recorded yet.`); return; }
+  const tile = document.querySelector(`button.t[data-id="${items[cur].id}"]`);
   const a = new Audio(URL.createObjectURL(c.blob));
-  a.play().catch(() => status('Could not play this recording.'));
+  const done = () => { if(tile) tile.classList.remove('play'); };
+  if(tile) tile.classList.add('play');
+  a.onended = done; a.onerror = done;
+  a.play().catch(() => { done(); status('Could not play this recording.'); });
+  status(`Playing ${items[cur].label}`);
 });
 $('#zipBtn').addEventListener('click', downloadZip);
 window.addEventListener('beforeunload', e => { if(clips.size){ e.preventDefault(); e.returnValue = ''; } });
