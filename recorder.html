@@ -37,9 +37,11 @@
   <div class="now">
     <span id="label">अ</span>
     <button class="btn" id="recBtn">● Record</button>
+    <button class="btn alt" id="playBtn">▶ Play</button>
     <button class="btn alt" id="zipBtn">Download zip</button>
   </div>
   <div id="count"></div>
+  <div id="missing" style="color:var(--muted);font-size:.9rem;margin-top:4px"></div>
   <div id="status">Tap a letter, or press Record. Each one records for 2 seconds, then the next one is selected. Keep this page open.</div>
 </header>
 <main>
@@ -68,7 +70,11 @@ const $ = s => document.querySelector(s);
 const idxOf = new Map(items.map((it, i) => [it.id, i]));
 
 function status(t){ $('#status').textContent = t; }
-function renderCount(){ $('#count').textContent = `${clips.size} of ${items.length} recorded`; }
+function renderCount(){
+  $('#count').textContent = `${clips.size} of ${items.length} recorded`;
+  const missing = items.filter(it => !clips.has(it.id)).map(it => it.label);
+  $('#missing').textContent = missing.length ? `Not recorded yet (${missing.length}): ` + missing.slice(0, 80).join(' ') + (missing.length > 80 ? ' …' : '') : 'All sounds recorded.';
+}
 
 function buildGrid(){
   $('#letters').innerHTML = items.filter(it => it.group === 'letter')
@@ -103,6 +109,7 @@ async function ensureStream(){
 function recordItem(i){
   if(busy || i === undefined) return;
   busy = true; cur = i; render();
+  if(clips.has(items[i].id)) status(`Re-recording ${items[i].label} (replaces the old one)`);
   ensureStream().then(s => {
     const mr = new MediaRecorder(s);
     const chunks = [];
@@ -145,6 +152,12 @@ async function downloadZip(){
 }
 
 $('#recBtn').addEventListener('click', () => recordItem(cur));
+$('#playBtn').addEventListener('click', () => {
+  const c = clips.get(items[cur].id);
+  if(!c){ status(`${items[cur].label} is not recorded yet.`); return; }
+  const a = new Audio(URL.createObjectURL(c.blob));
+  a.play().catch(() => status('Could not play this recording.'));
+});
 $('#zipBtn').addEventListener('click', downloadZip);
 window.addEventListener('beforeunload', e => { if(clips.size){ e.preventDefault(); e.returnValue = ''; } });
 buildGrid();
