@@ -797,14 +797,15 @@ document.querySelector('[data-tab="spell"]').addEventListener('click', () => { i
 // ---------- voice choice: Nepali only ----------
 function pickVoice(voices){
   const saved = store.get('ne-voice', '');
-  if(saved){ const s = voices.find(v => v.voiceURI === saved && /^ne/i.test(v.lang)); if(s) return s; }
-  return voices.find(v => /^ne/i.test(v.lang)) || null;
+  if(saved){ const s = voices.find(v => v.voiceURI === saved && /^(ne|hi)/i.test(v.lang)); if(s) return s; }
+  // Nepali voice first; if the device has none, use a Hindi voice
+  return voices.find(v => /^ne/i.test(v.lang)) || voices.find(v => /^hi/i.test(v.lang)) || null;
 }
 function fillVoices(){
   if(!('speechSynthesis' in window)) return;
   const all = speechSynthesis.getVoices();
   const list = all.filter(v => /^ne/i.test(v.lang));
-  $('#voiceNote').textContent = list.some(v => /^ne/i.test(v.lang)) ? '' : 'This device has no Nepali voice, so the default voice is used. Add Nepali speech in the device text-to-speech settings.';
+  $('#voiceNote').textContent = list.some(v => /^ne/i.test(v.lang)) ? '' : 'This device has no Nepali voice, so a Hindi voice is used. Add Nepali speech in the device text-to-speech settings for better sound.';
 }
 if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; fillVoices(); }
 
