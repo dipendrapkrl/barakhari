@@ -537,7 +537,7 @@ function baraFileFor(t){
   return null;
 }
 function numFileFor(t){ const i = NUMS.findIndex(n => n.w === t); return i < 0 ? null : `audio/num/N${p2(i+1)}.mp3`; }
-function clipFor(t){ return LETTER_AUDIO[t] || baraFileFor(t) || numFileFor(t); }
+function clipFor(t){ return LETTER_AUDIO[t] || baraFileFor(t); } // numbers use the device voice
 // 'author' plays the recorded clips; 'default' uses the device voice
 let soundMode = store.get('ne-sound', 'author');
 function say(text){
