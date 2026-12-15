@@ -125,7 +125,6 @@
     body { font-size:1.05rem; }
     header { flex-wrap:wrap; gap:8px; padding:10px 12px; }
     header h1 { font-size:1.2rem; }
-    #voiceSel { max-width:100%; }
     nav { gap:6px; padding:8px; }
     nav button { flex:1 1 auto; padding:12px 14px; font-size:1.05rem; }
     main { padding:6px 12px 40px; }
@@ -214,7 +213,6 @@
 <body>
 <header>
   <h1>नेपाली बाराखडी · Nepali Barakhari Lab</h1>
-  <select id="voiceSel" style="font:inherit;font-size:1rem;max-width:45vw;padding:6px;border-radius:8px"></select>
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="default">Default voice</option><option value="author">Author voice</option></select>
   <div id="stars">⭐ 0</div>
 </header>
@@ -804,17 +802,10 @@ function pickVoice(voices){
 }
 function fillVoices(){
   if(!('speechSynthesis' in window)) return;
-  const sel = $('#voiceSel');
   const all = speechSynthesis.getVoices();
   const list = all.filter(v => /^ne/i.test(v.lang));
-  const cur = pickVoice(all);
-  sel.innerHTML = '';
-  list.forEach(v => { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); });
-  if(!list.length){ const o = document.createElement('option'); o.textContent = 'No voice'; sel.appendChild(o); }
-  if(cur) sel.value = cur.voiceURI;
   $('#voiceNote').textContent = list.some(v => /^ne/i.test(v.lang)) ? '' : 'This device has no Nepali voice, so the default voice is used. Add Nepali speech in the device text-to-speech settings.';
 }
-$('#voiceSel').addEventListener('change', e => { store.set('ne-voice', e.target.value); });
 if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; fillVoices(); }
 
 // aspirated letters (kh, gh, chh, jh, th, dh, ph, bh...) sound the same to many voices as their plain partners,
