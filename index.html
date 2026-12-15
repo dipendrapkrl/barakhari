@@ -1160,7 +1160,7 @@ function ldRender(){
     return `<div class="rung ${cls}">${i < ldStep ? p : '?'}</div>`;
   }).reverse().join('');
   const correct = ldWord.s[ldStep];
-  const others = shuffle(ldPieces().filter(p => p !== correct)).slice(0, 2);
+  const others = shuffle(ldPieces().filter(p => p !== correct)).slice(0, 3);
   $('#ldChoices').innerHTML = shuffle([correct, ...others]).map(p => `<button class="tile" data-v="${p}">${p}</button>`).join('');
   $('#ldChoices').querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => ldPick(t)));
 }
