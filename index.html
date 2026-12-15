@@ -903,6 +903,9 @@ soundSel.value = soundMode;
 soundSel.addEventListener('change', e => { soundMode = e.target.value; store.set('ne-sound', soundMode); });
 
 // ---------- tabs ----------
+// the header shows the name of the tab that is open
+function showTabTitle(b){ document.querySelector('header h1').textContent = b.textContent.trim(); }
+showTabTitle(document.querySelector('nav button[data-tab].active'));
 document.getElementById('menuBtn').addEventListener('click', () => {
   const nav = document.getElementById('mainNav');
   const open = nav.classList.toggle('open');
@@ -921,6 +924,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     bpStopRepeat();
     if(b.dataset.tab !== 'qletters'){ lqStopRepeat(); clearTimeout(lqTimer); try{ speechSynthesis.cancel(); }catch(e){} }
     document.querySelectorAll('nav button[data-tab]').forEach(x=>x.classList.toggle('active', x===b));
+    showTabTitle(b);
     document.getElementById('mainNav').classList.remove('open');
     document.querySelectorAll('section').forEach(s=>s.classList.toggle('show', s.id===b.dataset.tab));
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
