@@ -203,7 +203,8 @@
   /* hamburger menu: same on every screen size; the tabs, sound, repeat and clear cache stack down the left */
   .menu-btn { background:rgba(255,255,255,.2); color:#fff; border:none; border-radius:12px; width:52px; height:46px; font-size:1.6rem; line-height:1; cursor:pointer; }
   nav { display:none; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:8px; padding:12px 14px; }
-  nav.open { display:flex; }
+  /* the open menu floats over the page, just under the header */
+  nav.open { display:flex; position:absolute; left:0; right:0; top:var(--hdr-h, 70px); z-index:50; max-height:80vh; overflow-y:auto; background:var(--bg); box-shadow:0 10px 30px rgba(0,0,0,.35); border-bottom-left-radius:18px; border-bottom-right-radius:18px; }
   nav .menu-item, nav button[data-tab] { flex:none; width:100%; text-align:left; padding:12px 16px; font-size:1.1rem; min-height:44px; border-radius:14px; }
   .menu-row { display:flex; align-items:center; gap:10px; padding:4px 6px; }
   .menu-row label { font-size:1.1rem; }
@@ -898,6 +899,7 @@ soundSel.addEventListener('change', e => { soundMode = e.target.value; store.set
 // ---------- tabs ----------
 document.getElementById('menuBtn').addEventListener('click', () => {
   const nav = document.getElementById('mainNav');
+  document.documentElement.style.setProperty('--hdr-h', document.querySelector('header').offsetHeight + 'px');
   const open = nav.classList.toggle('open');
   document.getElementById('menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
 });
