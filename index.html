@@ -832,7 +832,19 @@ function card(item){
 $('#vowels').innerHTML = VOWELS.map(card).join('');
 $('#consonants').innerHTML = CONS.map(card).join('');
 document.querySelectorAll('#letters .card').forEach(c=>{
-  c.addEventListener('click', ()=>{ sayLetter(c.dataset.say); if(c.dataset.ex) setTimeout(()=>say(c.dataset.ex), 700); });
+  c.addEventListener('click', ()=>{
+    const ex = c.dataset.ex;
+    const clip = soundMode === 'author' ? clipFor(c.dataset.say) : null;
+    if(clip){
+      // play the recording first, then the example word once it has finished, so they do not overlap
+      speechSynthesis.cancel();
+      const a = new Audio(clip);
+      if(ex) a.onended = () => setTimeout(() => say(ex), 300);
+      a.play().catch(() => {});
+      return;
+    }
+    sayLetter(c.dataset.say); if(ex) setTimeout(()=>say(ex), 700);
+  });
 });
 
 // ---------- barakhari ----------
