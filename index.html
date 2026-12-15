@@ -190,6 +190,11 @@
     nav.open button[data-tab] { display:block; width:100%; }
   }
   .card { position:relative; }
+  .clear-menu { background:#3a3050; color:var(--ink); }
+  @media (max-width: 700px) {
+    nav .clear-menu { display:none; }
+    nav.open .clear-menu { display:block; width:100%; }
+  }
   .flag { position:absolute; top:6px; right:6px; font-size:.75rem; background:var(--acc3); color:#1a1326; border-radius:99px; padding:2px 8px; font-family:system-ui,sans-serif; font-weight:700; }
 </style>
 <link rel="manifest" href="manifest.json">
@@ -201,7 +206,6 @@
   <h1>नेपाली बाराखडी · Nepali Barakhari Lab</h1>
   <select id="voiceSel" style="font:inherit;font-size:1rem;max-width:45vw;padding:6px;border-radius:8px"></select>
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="default">Default voice</option><option value="author">Author voice</option></select>
-  <button id="clearBtn" style="font:inherit;font-size:1rem;padding:6px 10px;border-radius:8px;border:none;background:#3a3050;color:#f3eefc">Clear cache</button>
   <div id="stars">⭐ 0</div>
 </header>
 <div class="msg" id="voiceNote" style="text-align:center"></div>
@@ -213,6 +217,7 @@
   <button data-tab="spell">🎤 Say the Letter</button>
   <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
   <button data-tab="quiz">खेल · Quiz</button>
+  <button id="clearBtn" class="clear-menu">Clear cache</button>
 </nav>
 <main>
   <section id="letters" class="show">
