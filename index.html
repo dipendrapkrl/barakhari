@@ -30,6 +30,7 @@
   .chooser button { font:inherit; font-size:1.8rem; width:68px; height:68px; border-radius:12px; border:2px solid #eadfcb; background:#fff; cursor:pointer; }
   .chooser button.sel { background:var(--acc3); border-color:var(--acc3); }
   .bara { margin-top:14px; }
+  .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   .chart-wrap { overflow-x:auto; margin-top:18px; border-radius:14px; background:var(--panel,#fff); }
   table.chart { border-collapse:collapse; width:100%; min-width:900px; }
   table.chart th, table.chart td { border:1px solid rgba(128,128,128,.25); text-align:center; padding:6px 4px; }
@@ -303,7 +304,7 @@
     <div class="confetti-layer" id="lqFx"></div>
   </section>
   <section id="nums">
-    <div class="grid" id="numGrid"></div>
+    <div id="numGrid"></div>
   </section>
   <section id="quiz">
     <div class="panel">
@@ -503,39 +504,11 @@ const LETTER_AUDIO = {
 function playAudio(src){
   try{ speechSynthesis.cancel(); const a = new Audio(src); a.play().catch(()=>{}); }catch(e){}
 }
-const NUMS = [
-  {d:1,w:'एक'},
-  {d:2,w:'दुई'},
-  {d:3,w:'तीन'},
-  {d:4,w:'चार'},
-  {d:5,w:'पाँच'},
-  {d:6,w:'छ'},
-  {d:7,w:'सात'},
-  {d:8,w:'आठ'},
-  {d:9,w:'नौ'},
-  {d:10,w:'दस'},
-  {d:11,w:'एघार'},
-  {d:12,w:'बाह्र'},
-  {d:13,w:'तेह्र'},
-  {d:14,w:'चौध'},
-  {d:15,w:'पन्ध्र'},
-  {d:16,w:'सोह्र'},
-  {d:17,w:'सत्र'},
-  {d:18,w:'अठार'},
-  {d:19,w:'उन्नाइस'},
-  {d:20,w:'बीस'},
-  {d:30,w:'तीस'},
-  {d:40,w:'चालीस'},
-  {d:50,w:'पचास'},
-  {d:100,w:'एक सय'},
-  {d:200,w:'दुई सय'},
-  {d:300,w:'तीन सय'},
-  {d:400,w:'चार सय'},
-  {d:500,w:'पाँच सय'},
-  {d:1000,w:'एक हजार'},
-  {d:2000,w:'दुई हजार'},
-  {d:3000,w:'तीन हजार'},
-  {d:4000,w:'चार हजार'}
+const NUM_GROUPS = [
+  {t:'1 – 20', items:[{d:1,w:'एक'},{d:2,w:'दुई'},{d:3,w:'तीन'},{d:4,w:'चार'},{d:5,w:'पाँच'},{d:6,w:'छ'},{d:7,w:'सात'},{d:8,w:'आठ'},{d:9,w:'नौ'},{d:10,w:'दस'},{d:11,w:'एघार'},{d:12,w:'बाह्र'},{d:13,w:'तेह्र'},{d:14,w:'चौध'},{d:15,w:'पन्ध्र'},{d:16,w:'सोह्र'},{d:17,w:'सत्र'},{d:18,w:'अठार'},{d:19,w:'उन्नाइस'},{d:20,w:'बीस'}]},
+  {t:'10 – 100', items:[{d:10,w:'दस'},{d:20,w:'बीस'},{d:30,w:'तीस'},{d:40,w:'चालीस'},{d:50,w:'पचास'},{d:60,w:'साठी'},{d:70,w:'सत्तरी'},{d:80,w:'असी'},{d:90,w:'नब्बे'},{d:100,w:'एक सय'}]},
+  {t:'100 – 1000', items:[{d:100,w:'एक सय'},{d:200,w:'दुई सय'},{d:300,w:'तीन सय'},{d:400,w:'चार सय'},{d:500,w:'पाँच सय'},{d:600,w:'छ सय'},{d:700,w:'सात सय'},{d:800,w:'आठ सय'},{d:900,w:'नौ सय'},{d:1000,w:'एक हजार'}]},
+  {t:'1000 – 10000', items:[{d:1000,w:'एक हजार'},{d:2000,w:'दुई हजार'},{d:3000,w:'तीन हजार'},{d:4000,w:'चार हजार'},{d:5000,w:'पाँच हजार'},{d:6000,w:'छ हजार'},{d:7000,w:'सात हजार'},{d:8000,w:'आठ हजार'},{d:9000,w:'नौ हजार'},{d:10000,w:'दस हजार'}]}
 ];
 const toNe = n => String(n).replace(/\d/g, d => '०१२३४५६७८९'[d]);
 // clip file for a letter or a barakhari combination (e.g. कि), or null if none was recorded
@@ -951,7 +924,7 @@ $('#chart').innerHTML =
 $('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
 
 // ---------- numbers ----------
-$('#numGrid').innerHTML = NUMS.map(n => `<button class="card" data-say="${n.w}"><span class="big">${toNe(n.d)}</span><span class="rom">${n.d}</span><span class="en">${n.w}</span></button>`).join('');
+$('#numGrid').innerHTML = NUM_GROUPS.map(g => `<h3 class="numhead">${g.t}</h3><div class="grid">` + g.items.map(n => `<button class="card" data-say="${n.w}"><span class="big">${toNe(n.d)}</span><span class="rom">${n.d}</span><span class="en">${n.w}</span></button>`).join('') + `</div>`).join('');
 $('#numGrid').querySelectorAll('.card').forEach(b => b.addEventListener('click', () => say(b.dataset.say)));
 
 // spell a barakhari letter: consonant, pause, vowel sign (bare consonant is just said)
