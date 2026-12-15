@@ -586,9 +586,10 @@ function sayParts(parts, gap = 100, onStep = null){
       if(clip){
         i++;
         const a = new Audio(clip);
-        a.onended = () => setTimeout(next, gap);
-        a.onerror = () => setTimeout(next, gap);
-        a.play().catch(() => setTimeout(next, gap));
+        // recorded clips are trimmed, so the next part starts straight away
+        a.onended = () => setTimeout(next, 0);
+        a.onerror = () => setTimeout(next, 0);
+        a.play().catch(() => setTimeout(next, 0));
         return;
       }
       const u = new SpeechSynthesisUtterance(parts[i++]);
