@@ -227,7 +227,6 @@
   <div class="menu-row"><label for="soundSel">🔊 Sound</label>
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="default">Default voice</option><option value="author">Author voice</option><option value="robot">Modded author voice</option></select>
   </div>
-  <button id="repeatBtn" class="menu-item">🔁 Repeat sound: On</button>
   <button data-tab="letters" class="active">अक्षर · Letters</button>
   <button data-tab="bara">बाह्रखरी · Barakhari</button>
   <button data-tab="words">शब्द · Build Words</button>
@@ -303,7 +302,7 @@
       </div>
       <div class="lq-stage"><div class="lq-letter" id="lqLetter">🔊</div></div>
       <div class="prompt" id="lqPrompt" style="font-size:2rem">सुनेर छान्नुहोस् · Listen and pick</div>
-      <div><button class="btn alt" id="lqSay">🔊 Hear again</button></div>
+      <div><button class="btn alt" id="lqSay">🔊 Hear again</button> <button class="btn alt repeatBtn"></button></div>
       <div class="prompt" id="lqArrow" style="font-size:2rem;min-height:2.6rem"></div>
       <div class="opts" id="lqOpts"></div>
       <div class="msg" id="lqMsg"></div>
@@ -318,7 +317,7 @@
     <div class="panel">
       <div class="hint">Listen to the sound, then pop the balloon with that letter.</div>
       <div class="prompt" id="bpPrompt">🔊</div>
-      <div><button class="btn alt" id="bpSay">🔊 Hear again</button></div>
+      <div><button class="btn alt" id="bpSay">🔊 Hear again</button> <button class="btn alt repeatBtn"></button></div>
       <div class="msg" id="bpMsg"></div>
       <div class="hint" id="bpScore">Score: 0</div>
     </div>
@@ -687,9 +686,9 @@ function sayParts(parts, gap = 100, onStep = null){
 // ---------- animated letter quiz (vowels and consonants) ----------
 // repeat: the sound plays again every few seconds until answered; can be turned off in the menu
 let repeatOn = store.get('ne-repeat', true);
-function setRepeatBtn(){ const b = $('#repeatBtn'); b.textContent = '🔁 Repeat sound: ' + (repeatOn ? 'On' : 'Off'); b.classList.toggle('on', repeatOn); }
+function setRepeatBtn(){ document.querySelectorAll('.repeatBtn').forEach(b => { b.textContent = '🔁 Repeat: ' + (repeatOn ? 'On' : 'Off'); b.classList.toggle('on', repeatOn); }); }
 setRepeatBtn();
-$('#repeatBtn').addEventListener('click', () => { repeatOn = !repeatOn; store.set('ne-repeat', repeatOn); setRepeatBtn(); if(!repeatOn){ lqStopRepeat(); bpStopRepeat(); } });
+document.querySelectorAll('.repeatBtn').forEach(b => b.addEventListener('click', () => { repeatOn = !repeatOn; store.set('ne-repeat', repeatOn); setRepeatBtn(); if(!repeatOn){ lqStopRepeat(); bpStopRepeat(); } }));
 let lqMode = 'vowel', lqCur = null, lqScore = 0, lqTotal = 0, lqLocked = false, lqTimer = null, lqRepeat = null;
 function lqStopRepeat(){ clearInterval(lqRepeat); lqRepeat = null; }
 function lqPool(){ return lqMode === 'vowel' ? VOWELS : lqMode === 'cons' ? CONS : [...VOWELS, ...CONS]; }
