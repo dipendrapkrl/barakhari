@@ -481,10 +481,21 @@ const LETTER_AUDIO = {
 function playAudio(src){
   try{ speechSynthesis.cancel(); const a = new Audio(src); a.play().catch(()=>{}); }catch(e){}
 }
+// clip file for a letter or a barakhari combination (e.g. कि), or null if none was recorded
+const p2 = n => String(n).padStart(2, '0');
+function baraFileFor(t){
+  for(let ci = 0; ci < CONS.length; ci++){
+    for(let mi = 1; mi < MATRAS.length; mi++){
+      if(CONS[ci].ch + MATRAS[mi][0] === t) return `audio/bara/B${p2(ci+1)}-${p2(mi)}.mp3`;
+    }
+  }
+  return null;
+}
+function clipFor(t){ return LETTER_AUDIO[t] || baraFileFor(t); }
 // 'author' plays the recorded clips; 'default' uses the device voice
 let soundMode = store.get('ne-sound', 'author');
 function say(text){
-  if(soundMode === 'author' && LETTER_AUDIO[text]){ playAudio(LETTER_AUDIO[text]); return; }
+  if(soundMode === 'author'){ const clip = clipFor(text); if(clip){ playAudio(clip); return; } }
   // ऐ is said as two long vowels, aa then ii, so it does not sound like Hindi आई
   if(text === 'ऐ'){ sayParts(['आ', 'ई'], 150); return; }
   text = SAY_AS[text] || text;
@@ -570,9 +581,10 @@ function sayParts(parts, gap = 100, onStep = null){
     const next = () => {
       if(i >= parts.length){ if(onStep) onStep(-1); return; }
       if(onStep) onStep(i);
-      if(soundMode === 'author' && LETTER_AUDIO[parts[i]]){
-        const src = LETTER_AUDIO[parts[i++]];
-        const a = new Audio(src);
+      const clip = soundMode === 'author' ? clipFor(parts[i]) : null;
+      if(clip){
+        i++;
+        const a = new Audio(clip);
         a.onended = () => setTimeout(next, gap);
         a.onerror = () => setTimeout(next, gap);
         a.play().catch(() => setTimeout(next, gap));
