@@ -15,7 +15,7 @@ A simple, free web page that teaches Nepali letters (वर्णमाला) a
 - **शब्द · Build Words:** put the syllables of a word in order using puzzle tiles. Each word has a picture.
 - **🎤 Say the Letter:** the child says the letter out loud and the page checks it. Matching is tolerant of small differences.
 - **✨ अक्षर खेल · Letter Quiz:** listen to the sound and pick the matching letter. The sound repeats every 2 seconds until answered. Optional side mode shows which child's turn it is.
-- **🎈 बेलुन · Balloon Pop:** listen to the letter and pop the balloon that shows it. Wrong taps are allowed and cost no points.
+- **🎈 बलुन · Balloon Pop:** listen to the letter and pop the balloon that shows it. Wrong taps are allowed and cost no points.
 - **खेल · Quiz:** listen to a barakhari sound and pick the right written form.
 - **संख्या · Numbers:** numbers in four groups: 1–20, 10–100, 100–1000 and 1000–10000. Each card shows Devanagari digits, Arabic digits and the Nepali word.
 
