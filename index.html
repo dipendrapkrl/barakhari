@@ -198,19 +198,17 @@
     #bVow button { font-size:1.6rem; }
     .msg { font-size:.95rem; }
   }
-  /* menu button: shown only on phones; tabs collapse behind it */
-  .menu-btn { display:none; }
-  @media (max-width: 700px) {
-    .menu-btn { display:block; width:100%; }
-    nav button[data-tab] { display:none; }
-    nav.open button[data-tab] { display:block; width:100%; }
-  }
   .card { position:relative; }
   .clear-menu { background:#3a3050; color:var(--ink); }
-  @media (max-width: 700px) {
-    nav .clear-menu { display:none; }
-    nav.open .clear-menu { display:block; width:100%; }
-  }
+  /* hamburger menu: same on every screen size; the tabs, sound, repeat and clear cache stack down the left */
+  .menu-btn { background:rgba(255,255,255,.2); color:#fff; border:none; border-radius:12px; width:52px; height:46px; font-size:1.6rem; line-height:1; cursor:pointer; }
+  nav { display:none; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:8px; padding:12px 14px; }
+  nav.open { display:flex; }
+  nav .menu-item, nav button[data-tab] { flex:none; width:100%; text-align:left; padding:12px 16px; font-size:1.1rem; min-height:44px; border-radius:14px; }
+  .menu-row { display:flex; align-items:center; gap:10px; padding:4px 6px; }
+  .menu-row label { font-size:1.1rem; }
+  .menu-row select { font:inherit; font-size:1.05rem; padding:8px; border-radius:10px; flex:1; }
+  nav .menu-item.on { background:var(--acc2); color:#fff; }
   .flag { position:absolute; top:6px; right:6px; font-size:.75rem; background:var(--acc3); color:#1a1326; border-radius:99px; padding:2px 8px; font-family:system-ui,sans-serif; font-weight:700; }
 </style>
 <link rel="manifest" href="manifest.json">
@@ -220,12 +218,15 @@
 <body>
 <header>
   <h1>नेपाली बाह्रखरी · Nepali Barakhari Lab</h1>
-  <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="default">Default voice</option><option value="author">Author voice</option><option value="robot">Modded author voice</option></select>
   <div id="stars">⭐ 0</div>
+  <button id="menuBtn" class="menu-btn" aria-expanded="false" aria-label="Menu">☰</button>
 </header>
 <div class="msg" id="voiceNote" style="text-align:center"></div>
 <nav id="mainNav">
-  <button id="menuBtn" class="menu-btn" aria-expanded="false">☰ मेनु · Menu</button>
+  <div class="menu-row"><label for="soundSel">🔊 Sound</label>
+  <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="default">Default voice</option><option value="author">Author voice</option><option value="robot">Modded author voice</option></select>
+  </div>
+  <button id="repeatBtn" class="menu-item">🔁 Repeat sound: On</button>
   <button data-tab="letters" class="active">अक्षर · Letters</button>
   <button data-tab="bara">बाह्रखरी · Barakhari</button>
   <button data-tab="words">शब्द · Build Words</button>
@@ -234,7 +235,7 @@
   <button data-tab="balloon">🎈 बेलुन · Balloon Pop</button>
   <button data-tab="quiz">खेल · Quiz</button>
   <button data-tab="nums">संख्या · Numbers</button>
-  <button id="clearBtn" class="clear-menu">Clear cache</button>
+  <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
 </nav>
 <main>
   <section id="letters" class="show">
@@ -683,6 +684,11 @@ function sayParts(parts, gap = 100, onStep = null){
 }
 
 // ---------- animated letter quiz (vowels and consonants) ----------
+// repeat: the sound plays again every few seconds until answered; can be turned off in the menu
+let repeatOn = store.get('ne-repeat', true);
+function setRepeatBtn(){ const b = $('#repeatBtn'); b.textContent = '🔁 Repeat sound: ' + (repeatOn ? 'On' : 'Off'); b.classList.toggle('on', repeatOn); }
+setRepeatBtn();
+$('#repeatBtn').addEventListener('click', () => { repeatOn = !repeatOn; store.set('ne-repeat', repeatOn); setRepeatBtn(); if(!repeatOn){ lqStopRepeat(); bpStopRepeat(); } });
 let lqMode = 'vowel', lqCur = null, lqScore = 0, lqTotal = 0, lqLocked = false, lqTimer = null, lqRepeat = null;
 function lqStopRepeat(){ clearInterval(lqRepeat); lqRepeat = null; }
 function lqPool(){ return lqMode === 'vowel' ? VOWELS : lqMode === 'cons' ? CONS : [...VOWELS, ...CONS]; }
@@ -723,7 +729,7 @@ function lqNext(){
   $('#lqMsg').textContent = '';
   lqScoreText();
   say(lqCur.ch);
-  lqRepeat = setInterval(() => say(lqCur.ch), 2000);
+  if(repeatOn) lqRepeat = setInterval(() => say(lqCur.ch), 2000);
 }
 function lqAnswer(btn){
   if(lqLocked) return;
@@ -752,13 +758,13 @@ document.querySelectorAll('.lq-mode').forEach(b => b.addEventListener('click', (
   clearTimeout(lqTimer);
   lqScore = 0; lqTotal = 0; lqNext();
 }));
-document.querySelector('[data-tab="qletters"]').addEventListener('click', () => { if(!lqCur || lqLocked) lqNext(); else if(!lqRepeat){ say(lqCur.ch); lqRepeat = setInterval(() => say(lqCur.ch), 2000); } });
+document.querySelector('[data-tab="qletters"]').addEventListener('click', () => { if(!lqCur || lqLocked) lqNext(); else if(!lqRepeat){ say(lqCur.ch); if(repeatOn) lqRepeat = setInterval(() => say(lqCur.ch), 2000); } });
 // pressing the sound repeats it every 2 seconds until the child answers
 $('#lqSay').addEventListener('click', () => {
   if(!lqCur || lqLocked) return;
   lqStopRepeat();
   say(lqCur.ch);
-  lqRepeat = setInterval(() => say(lqCur.ch), 2000);
+  if(repeatOn) lqRepeat = setInterval(() => say(lqCur.ch), 2000);
 });
 $('#lqLetter').addEventListener('click', () => $('#lqSay').click());
 
@@ -897,12 +903,13 @@ document.getElementById('menuBtn').addEventListener('click', () => {
 });
 document.querySelectorAll('nav button[data-tab]').forEach(b=>{
   b.addEventListener('click', ()=>{
+    bpStopRepeat();
     if(b.dataset.tab !== 'qletters'){ lqStopRepeat(); clearTimeout(lqTimer); try{ speechSynthesis.cancel(); }catch(e){} }
     document.querySelectorAll('nav button[data-tab]').forEach(x=>x.classList.toggle('active', x===b));
     document.getElementById('mainNav').classList.remove('open');
     document.querySelectorAll('section').forEach(s=>s.classList.toggle('show', s.id===b.dataset.tab));
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
-    if(b.dataset.tab==='balloon' && !bpTarget) bpNewTarget();
+    if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
     if(b.dataset.tab==='words'){ renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
   });
 });
@@ -964,15 +971,22 @@ $('#chart').innerHTML =
 $('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
 
 // ---------- balloon pop: the voice says a letter, kids pop the balloon that shows it ----------
-let bpTarget = null, bpScore = 0, bpLocked = false;
+let bpTarget = null, bpScore = 0, bpLocked = false, bpRepeat = null;
+function bpStopRepeat(){ clearInterval(bpRepeat); bpRepeat = null; }
+function bpStartSound(){
+  bpStopRepeat();
+  if(!bpTarget || bpLocked) return;
+  say(bpTarget.ch);
+  if(repeatOn) bpRepeat = setInterval(() => say(bpTarget.ch), 4000);
+}
 const BP_COLORS = ['#ff6b6b','#ffd166','#06d6a0','#4cc9f0','#b388ff','#ff9f1c'];
 function bpPool(){ return [...VOWELS, ...CONS].filter(c => c.ch); }
 function bpNewTarget(){
   bpTarget = rand(bpPool());
   bpLocked = false;
   $('#bpMsg').textContent = '';
-  say(bpTarget.ch);
   bpSpawn();
+  bpStartSound();
 }
 function bpSpawn(){
   const stage = $('#bpStage');
@@ -998,7 +1012,7 @@ function bpSpawn(){
 function bpPop(b){
   if(bpLocked || !bpTarget) return;
   if(b.dataset.ch === bpTarget.ch){
-    bpLocked = true; bpScore++; addStar();
+    bpLocked = true; bpStopRepeat(); bpScore++; addStar();
     b.classList.add('popped');
     $('#bpScore').textContent = `Score: ${bpScore}`;
     $('#bpMsg').className = 'msg good'; $('#bpMsg').textContent = 'शाबास! ⭐ Great job';
@@ -1011,7 +1025,7 @@ function bpPop(b){
     setTimeout(() => b.classList.remove('wrong'), 600);
   }
 }
-$('#bpSay').addEventListener('click', () => { if(bpTarget) say(bpTarget.ch); });
+$('#bpSay').addEventListener('click', () => { if(bpTarget && !bpLocked) bpStartSound(); });
 
 // ---------- numbers ----------
 $('#numGrid').innerHTML = NUM_GROUPS.map(g => `<h3 class="numhead">${g.t}</h3><div class="grid">` + g.items.map(n => `<button class="card" data-say="${n.w}"><span class="big">${toNe(n.d)}</span><span class="rom">${n.d}</span><span class="en">${n.w}</span></button>`).join('') + `</div>`).join('');
