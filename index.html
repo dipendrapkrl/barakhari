@@ -39,15 +39,18 @@
   @keyframes bpRise { from { top:100%; } to { top:-220px; } }
   @media (max-width: 700px) { #balloon .panel { padding:12px; } #balloon .prompt { font-size:2.4rem; } }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
-  .chart-wrap { overflow-x:auto; margin-top:18px; border-radius:14px; background:var(--panel,#fff); }
-  table.chart { border-collapse:collapse; width:100%; min-width:900px; }
-  table.chart th, table.chart td { border:1px solid rgba(128,128,128,.25); text-align:center; padding:6px 4px; }
-  table.chart th.vh { font-size:1.6rem; color:#e0603c; }
-  table.chart th.vr { font-size:.8rem; opacity:.7; font-weight:600; }
-  table.chart th.ch { position:sticky; left:0; background:var(--panel,#fff); font-size:1.8rem; color:#e0603c; min-width:70px; }
-  table.chart th.ch small { display:block; font-size:.75rem; opacity:.7; }
-  table.chart td button { all:unset; cursor:pointer; font-size:1.7rem; display:block; width:100%; padding:4px 0; }
-  table.chart td button:focus, table.chart td button:hover { background:rgba(224,96,60,.15); }
+  /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
+  .chart-wrap { overflow:auto; max-height:72vh; border-radius:14px; background:var(--card); box-shadow:0 3px 0 #0b0812; }
+  table.chart { border-collapse:separate; border-spacing:0; width:100%; min-width:900px; color:var(--ink); }
+  table.chart th, table.chart td { border-right:1px solid rgba(255,255,255,.08); border-bottom:1px solid rgba(255,255,255,.08); text-align:center; padding:6px 4px; background:var(--card); }
+  table.chart thead th { position:sticky; top:0; z-index:2; background:#322a48; }
+  table.chart th.vh { font-size:1.6rem; color:var(--acc); }
+  table.chart th.vr { display:block; font-size:.75rem; color:var(--muted); font-weight:600; }
+  table.chart th.ch { position:sticky; left:0; z-index:1; background:#322a48; font-size:1.8rem; color:var(--acc3); min-width:72px; }
+  table.chart thead th.ch { z-index:3; }
+  table.chart th.ch small { display:block; font-size:.75rem; color:var(--muted); }
+  table.chart td button { all:unset; box-sizing:border-box; cursor:pointer; font-size:1.7rem; color:var(--ink); display:block; width:100%; padding:4px 0; }
+  table.chart td button:focus, table.chart td button:hover { background:rgba(255,122,77,.2); border-radius:8px; }
   .bara .card .big { font-size:2.8rem; }
   .panel { background:var(--card); border-radius:18px; padding:18px; box-shadow:0 3px 0 #eadfcb; text-align:center; }
   .slots { display:flex; gap:10px; justify-content:center; margin:14px 0; flex-wrap:wrap; }
@@ -230,6 +233,7 @@
   </div>
   <button data-tab="letters" class="active">अक्षर · Letters</button>
   <button data-tab="bara">बाह्रखरी · Barakhari</button>
+  <button data-tab="chartTab">📊 बाह्रखरी चार्ट · Barakhari Chart</button>
   <button data-tab="words">शब्द · Build Words</button>
   <button data-tab="spell">🎤 Say the Letter</button>
   <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
@@ -262,7 +266,9 @@
       <div class="grid" id="forms"></div>
       <p class="hint">Each consonant gets 12 vowel signs (मात्रा). Tap any form to hear it.</p>
     </div>
-    <h2>Full chart · बाह्रखरी तालिका</h2>
+  </section>
+
+  <section id="chartTab">
     <p class="hint">Every consonant with every vowel sign. Tap any box to hear it.</p>
     <div class="chart-wrap"><table class="chart" id="chart"></table></div>
   </section>
