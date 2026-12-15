@@ -217,6 +217,7 @@
   <button data-tab="spell">🎤 Say the Letter</button>
   <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
   <button data-tab="quiz">खेल · Quiz</button>
+  <button data-tab="nums">संख्या · Numbers</button>
   <button id="clearBtn" class="clear-menu">Clear cache</button>
 </nav>
 <main>
@@ -288,6 +289,9 @@
       <div class="hint" id="lqScore"></div>
     </div>
     <div class="confetti-layer" id="lqFx"></div>
+  </section>
+  <section id="nums">
+    <div class="grid" id="numGrid"></div>
   </section>
   <section id="quiz">
     <div class="panel">
@@ -487,6 +491,41 @@ const LETTER_AUDIO = {
 function playAudio(src){
   try{ speechSynthesis.cancel(); const a = new Audio(src); a.play().catch(()=>{}); }catch(e){}
 }
+const NUMS = [
+  {d:1,w:'एक'},
+  {d:2,w:'दुई'},
+  {d:3,w:'तीन'},
+  {d:4,w:'चार'},
+  {d:5,w:'पाँच'},
+  {d:6,w:'छ'},
+  {d:7,w:'सात'},
+  {d:8,w:'आठ'},
+  {d:9,w:'नौ'},
+  {d:10,w:'दस'},
+  {d:11,w:'एघार'},
+  {d:12,w:'बाह्र'},
+  {d:13,w:'तेह्र'},
+  {d:14,w:'चौध'},
+  {d:15,w:'पन्ध्र'},
+  {d:16,w:'सोह्र'},
+  {d:17,w:'सत्र'},
+  {d:18,w:'अठार'},
+  {d:19,w:'उन्नाइस'},
+  {d:20,w:'बीस'},
+  {d:30,w:'तीस'},
+  {d:40,w:'चालीस'},
+  {d:50,w:'पचास'},
+  {d:100,w:'एक सय'},
+  {d:200,w:'दुई सय'},
+  {d:300,w:'तीन सय'},
+  {d:400,w:'चार सय'},
+  {d:500,w:'पाँच सय'},
+  {d:1000,w:'एक हजार'},
+  {d:2000,w:'दुई हजार'},
+  {d:3000,w:'तीन हजार'},
+  {d:4000,w:'चार हजार'}
+];
+const toNe = n => String(n).replace(/\d/g, d => '०१२३४५६७८९'[d]);
 // clip file for a letter or a barakhari combination (e.g. कि), or null if none was recorded
 const p2 = n => String(n).padStart(2, '0');
 function baraFileFor(t){
@@ -497,11 +536,16 @@ function baraFileFor(t){
   }
   return null;
 }
-function clipFor(t){ return LETTER_AUDIO[t] || baraFileFor(t); }
+function numFileFor(t){ const i = NUMS.findIndex(n => n.w === t); return i < 0 ? null : `audio/num/N${p2(i+1)}.mp3`; }
+function clipFor(t){ return LETTER_AUDIO[t] || baraFileFor(t) || numFileFor(t); }
 // 'author' plays the recorded clips; 'default' uses the device voice
 let soundMode = store.get('ne-sound', 'author');
 function say(text){
-  if(soundMode === 'author'){ const clip = clipFor(text); if(clip){ playAudio(clip); return; } }
+  // a recording plays if one exists; if the file is missing, the device voice is used instead
+  if(soundMode === 'author'){ const clip = clipFor(text); if(clip){ speechSynthesis.cancel(); const a = new Audio(clip); a.onerror = () => speakDevice(text); a.play().catch(() => speakDevice(text)); return; } }
+  speakDevice(text);
+}
+function speakDevice(text){
   // ऐ is said as two long vowels, aa then ii, so it does not sound like Hindi आई
   if(text === 'ऐ'){ sayParts(['आ', 'ई'], 150); return; }
   text = SAY_AS[text] || text;
@@ -879,6 +923,10 @@ function renderForms(){
   $('#forms').querySelectorAll('.card').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
 }
 renderChooser(); renderForms();
+
+// ---------- numbers ----------
+$('#numGrid').innerHTML = NUMS.map(n => `<button class="card" data-say="${n.w}"><span class="big">${toNe(n.d)}</span><span class="rom">${n.d}</span><span class="en">${n.w}</span></button>`).join('');
+$('#numGrid').querySelectorAll('.card').forEach(b => b.addEventListener('click', () => say(b.dataset.say)));
 
 // spell a barakhari letter: consonant, pause, vowel sign (bare consonant is just said)
 function sayBara(c, m){

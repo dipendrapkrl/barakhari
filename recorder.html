@@ -50,6 +50,8 @@
   <div class="grid" id="letters"></div>
   <h2>बाराखडी · Barakhari (36 × 12)</h2>
   <div id="bara"></div>
+  <h2>संख्या · Numbers (32)</h2>
+  <div class="grid" id="nums"></div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -64,6 +66,8 @@ const items = [];
 VOW.forEach((ch, i) => items.push({ id: `L${pad(i+1)}`, label: ch, group: 'letter' }));
 CONS.forEach((ch, i) => items.push({ id: `L${pad(VOW.length+i+1)}`, label: ch, group: 'letter' }));
 CONS.forEach((c, ci) => MAT.forEach((m, mi) => items.push({ id: `B${pad(ci+1)}-${pad(mi+1)}`, label: c + m[0], group: 'bara' })));
+const NUM_WORDS = ['एक','दुई','तीन','चार','पाँच','छ','सात','आठ','नौ','दस','एघार','बाह्र','तेह्र','चौध','पन्ध्र','सोह्र','सत्र','अठार','उन्नाइस','बीस','तीस','चालीस','पचास','एक सय','दुई सय','तीन सय','चार सय','पाँच सय','एक हजार','दुई हजार','तीन हजार','चार हजार'];
+NUM_WORDS.forEach((w, i) => items.push({ id: `N${pad(i+1)}`, label: w, group: 'num' }));
 
 const clips = new Map();   // id -> { blob, ext }
 let cur = 0, busy = false, stream = null, activeMr = null;
@@ -87,6 +91,7 @@ function buildGrid(){
       `</div>`;
   });
   $('#bara').innerHTML = html;
+  $('#nums').innerHTML = items.filter(it => it.group === 'num').map(it => `<button class="t" data-id="${it.id}">${it.label}</button>`).join('');
   document.querySelectorAll('button.t').forEach(b => b.addEventListener('click', () => recordItem(idxOf.get(b.dataset.id))));
 }
 
