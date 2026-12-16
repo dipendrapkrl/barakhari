@@ -240,7 +240,7 @@
 <div class="msg" id="voiceNote" style="text-align:center"></div>
 <nav id="mainNav">
   <div class="menu-row"><label for="soundSel">🔊 Sound</label>
-  <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="default">Default voice</option><option value="author">Author voice</option><option value="robot">Modded author voice</option><option value="ai-female">Nepali AI voice (female)</option><option value="ai-male">Nepali AI voice (male)</option></select>
+  <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="ai-female">Hemkala (girl)</option><option value="ai-male">Sagar (boy)</option><option value="author">Author voice</option></select>
   </div>
   <button data-tab="letters" class="active">अक्षर · Letters</button>
   <button data-tab="bara">बाह्रखरी · Barakhari</button>
@@ -1447,10 +1447,11 @@ function clipFor(t){
   if(AI_FOLDER[soundMode]) return NEURAL && NEURAL[t] ? `audio/neural/${AI_FOLDER[soundMode]}/${NEURAL[t]}` : null;
   return LETTER_AUDIO[t] || baraFileFor(t); // numbers use the device voice
 }
-// 'author' plays the recorded clips; 'default' uses the device voice
-let soundMode = store.get('ne-sound', 'author');
-// 'author' and 'robot' both play the recordings; 'robot' also runs them through a crisp, robotic effect
-const usesClips = () => soundMode === 'author' || soundMode === 'robot' || !!AI_FOLDER[soundMode];
+// Hemkala ('ai-female') is the default; the device voice is only used for anything without a clip
+let soundMode = store.get('ne-sound', 'ai-female');
+if(soundMode === 'default') soundMode = 'ai-female'; // the old "Default voice" choice was removed
+if(soundMode === 'robot') soundMode = 'author';      // the old "Modded author voice" choice was removed
+const usesClips = () => soundMode === 'author' || !!AI_FOLDER[soundMode];
 // text -> clip file for the Nepali AI voices; a voice's menu choice is removed if its clips are not there
 let NEURAL = null;
 function dropAiVoices(keep){
@@ -1462,24 +1463,9 @@ function dropAiVoices(keep){
   }
 }
 fetch('audio/neural/index.json').then(r => r.ok ? r.json() : Promise.reject())
-  .then(j => { NEURAL = j.clips; dropAiVoices(j.voices || []); })
+  .then(j => { NEURAL = j.clips; dropAiVoices(j.voices || []); fillVoices(); })
   .catch(() => dropAiVoices([]));
-let robotIn = null, robotCtx = null;
-function robotChainInput(){
-  if(robotIn) return robotIn;
-  robotCtx = new (window.AudioContext || window.webkitAudioContext)();
-  const hp = robotCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150;   // cut rumble
-  const presence = robotCtx.createBiquadFilter(); presence.type = 'peaking'; presence.frequency.value = 2500; presence.Q.value = 1.2; presence.gain.value = 5; // crisp consonants
-  const shaper = robotCtx.createWaveShaper(); const curve = new Float32Array(1024);
-  for(let i = 0; i < curve.length; i++){ const x = i * 2 / curve.length - 1; curve[i] = Math.tanh(3 * x) / Math.tanh(3); }
-  shaper.curve = curve; shaper.oversample = '4x';                                              // light edge
-  const comp = robotCtx.createDynamicsCompressor(); comp.threshold.value = -24; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.2;
-  const trem = robotCtx.createGain(); trem.gain.value = 1;                                    // no wobble
-  robotIn = hp;
-  hp.connect(presence); presence.connect(shaper); shaper.connect(comp); comp.connect(trem); trem.connect(robotCtx.destination);
-  return robotIn;
-}
-// every recorded clip is created through here, so the robotic effect applies when it is chosen
+// every clip is created through here, so stopAllSound can stop them
 const liveAudio = new Set();
 function stopAllSound(){
   try{ speechSynthesis.cancel(); }catch(e){}
@@ -1490,13 +1476,6 @@ function makeAudio(src){
   const a = new Audio(src);
   liveAudio.add(a);
   a.addEventListener('ended', () => liveAudio.delete(a));
-  if(soundMode === 'robot'){
-    try{
-      const input = robotChainInput();
-      robotCtx.resume();
-      robotCtx.createMediaElementSource(a).connect(input);
-    }catch(e){}
-  }
   return a;
 }
 function say(text){
@@ -1793,7 +1772,7 @@ function fillVoices(){
   if(!('speechSynthesis' in window)) return;
   const all = speechSynthesis.getVoices();
   const list = all.filter(v => /^ne/i.test(v.lang));
-  $('#voiceNote').textContent = list.some(v => /^ne/i.test(v.lang)) ? '' : 'This device has no Nepali voice, so a Hindi voice is used. Add Nepali speech in the device text-to-speech settings for better sound.';
+  $('#voiceNote').textContent = (NEURAL || list.some(v => /^ne/i.test(v.lang))) ? '' : 'This device has no Nepali voice, so a Hindi voice is used. Add Nepali speech in the device text-to-speech settings for better sound.';
 }
 if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; fillVoices(); }
 
@@ -1829,10 +1808,10 @@ document.getElementById('clearBtn').addEventListener('click', async () => {
 const soundSel = document.getElementById('soundSel');
 soundSel.value = soundMode;
 soundSel.addEventListener('change', e => { soundMode = e.target.value; store.set('ne-sound', soundMode); setSoundBtns(); });
-// a button beside each Hear button: switches between Default, Author and Modded author voice
-const SOUND_MODES = [['default', 'Default'], ['author', 'Author'], ['robot', 'Modded'], ['ai-female', 'AI female'], ['ai-male', 'AI male']];
+// a button beside each Hear button: switches between Hemkala, Sagar and the author's voice
+const SOUND_MODES = [['ai-female', 'Hemkala'], ['ai-male', 'Sagar'], ['author', 'Author']];
 function setSoundBtns(){
-  const name = (SOUND_MODES.find(m => m[0] === soundMode) || SOUND_MODES[1])[1];
+  const name = (SOUND_MODES.find(m => m[0] === soundMode) || ['', 'Author'])[1];
   document.querySelectorAll('.soundBtn').forEach(b => { b.textContent = '🎚 Voice: ' + name; });
 }
 document.querySelectorAll('.soundBtn').forEach(b => b.addEventListener('click', () => {

@@ -20,10 +20,8 @@ A simple, free web page that teaches Nepali letters (वर्णमाला) a
 - **संख्या · Numbers:** numbers in four groups: 1–20, 10–100, 100–1000 and 1000–10000. Each card shows Devanagari digits, Arabic digits and the Nepali word.
 
 ### Sound
-- **Default voice:** uses the device's Nepali text-to-speech voice. If the device has no Nepali voice, a Hindi voice is used.
+- **Hemkala (girl, the default) and Sagar (boy):** clips made once with Azure's two neural Nepali voices for every letter, barakhari, word and number, so words sound Nepali, not Hindi, on every device. Anything without a clip uses the device's text-to-speech voice (Nepali, or Hindi if the device has none).
 - **Author voice:** plays recorded audio of each letter and combination.
-- **Modded author voice:** the same recordings with a crisper sound added in the browser.
-- **Nepali AI voice (female / male):** clips made once with Azure's two neural Nepali voices (Hemkala and Sagar) for every letter, barakhari, word and number, so words sound Nepali, not Hindi, on every device. These choices appear only when `audio/neural/` has been generated.
 - Compound syllables are spoken in parts with short pauses, so a word can be sounded out.
 
 ### Other
@@ -75,5 +73,5 @@ Run it again after adding words: existing clips are kept. Words the voice gets w
 
 ## Notes
 
-- Nepali voice quality depends on the device. For the best sound, use the **Author voice** setting or record the clips.
+- The device voice is only a fallback now; its quality depends on the device.
 - The page has no sign-in. Progress (stars) is saved only on the device.
