@@ -1100,11 +1100,31 @@ function bpSpawn(){
     stage.appendChild(b);
   });
 }
+// balloon pop sound, made in the browser (no file needed): a short burst of noise plus a quick falling thump
+let popCtx = null;
+function popSound(){
+  try{
+    popCtx = popCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const c = popCtx; if(c.state === 'suspended') c.resume();
+    const t = c.currentTime;
+    const len = Math.floor(c.sampleRate * 0.12);
+    const buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for(let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const noise = c.createBufferSource(); noise.buffer = buf;
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+    const ng = c.createGain(); ng.gain.setValueAtTime(0.9, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    noise.connect(hp); hp.connect(ng); ng.connect(c.destination); noise.start(t);
+    const o = c.createOscillator(), og = c.createGain();
+    o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.09);
+    og.gain.setValueAtTime(0.7, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.12);
+  }catch(e){}
+}
 function bpPop(b){
   if(bpLocked || !bpTarget) return;
   if(b.dataset.ch === bpTarget.ch){
     bpLocked = true; bpStopRepeat(); bpScore++; addStar();
-    b.classList.add('popped');
+    b.classList.add('popped'); popSound();
     $('#bpScore').textContent = `Score: ${bpScore}`;
     $('#bpMsg').className = 'msg good'; $('#bpMsg').textContent = 'शाबास! ⭐ Great job';
     say('शाबास');
