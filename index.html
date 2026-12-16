@@ -49,6 +49,8 @@
   .rung.now { border:2px solid var(--acc3); color:var(--acc3); }
   .sound-bar { margin:10px 0 0; }
   .soundBtn { white-space:nowrap; }
+  .tr-stage { position:relative; width:min(86vw, 440px); aspect-ratio:1; margin:12px auto; border-radius:18px; overflow:hidden; background:#fffaf0; box-shadow:0 3px 0 #0b0812; touch-action:none; }
+  .tr-stage canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
   .chart-wrap { overflow:auto; max-height:72vh; border-radius:14px; background:var(--card); box-shadow:0 3px 0 #0b0812; }
@@ -102,7 +104,7 @@
   #words.turn-left .panel { box-shadow:-14px 0 0 var(--acc2); }
   #words.turn-right .panel { box-shadow:14px 0 0 var(--acc); }
   .lq-modes { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-bottom:10px; }
-  .btn.alt.lq-mode.active { background:var(--acc2); color:#fff; }
+  .btn.alt.lq-mode.active, .btn.alt.tr-mode.active { background:var(--acc2); color:#fff; }
   .lq-stage { min-height:220px; display:flex; align-items:center; justify-content:center; }
   .lq-letter { font-size:8rem; line-height:1; animation:bob 2s ease-in-out infinite; }
   .lq-letter.in { animation:popIn .5s ease both; }
@@ -248,6 +250,7 @@
   <button data-tab="words">शब्द · Build Words</button>
   <button data-tab="spell">🎤 Say the Letter</button>
   <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
+  <button data-tab="trace">✏️ अक्षर लेख्ने · Trace Letters</button>
   <button data-tab="balloon">🎈 बलुन · Balloon Pop</button>
   <button data-tab="catch">🧺 अक्षर समात · Catch the Letter</button>
   <button data-tab="ladder">🪜 शब्द सिँढी · Word Ladder</button>
@@ -347,6 +350,24 @@
       <div class="hint" id="bpScore">Score: 0</div>
     </div>
     <div class="bp-stage" id="bpStage"></div>
+  </section>
+  <section id="trace">
+    <div class="panel">
+      <div class="lq-modes">
+        <button class="btn alt tr-mode active" data-mode="vowel">स्वर · Vowels</button>
+        <button class="btn alt tr-mode" data-mode="cons">व्यञ्जन · Consonants</button>
+        <button class="btn alt tr-mode" data-mode="both">Both</button>
+      </div>
+      <div class="hint">Trace the letter with your finger.</div>
+      <div class="tr-stage" id="trStage"><canvas id="trGuide"></canvas><canvas id="trInk"></canvas></div>
+      <div class="msg" id="trMsg"></div>
+      <div>
+        <button class="btn alt" id="trSay">🔊 Hear</button> <button class="btn alt soundBtn"></button>
+        <button class="btn alt" id="trClear">↺ Clear</button>
+        <button class="btn" id="trCheck">✔ Check</button>
+        <button class="btn alt" id="trNext">Next →</button>
+      </div>
+    </div>
   </section>
   <section id="catch">
     <div class="panel">
@@ -1854,6 +1875,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
     if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
     if(b.dataset.tab==='catch') ctEnter();
+    if(b.dataset.tab==='trace') trNew();
     if(b.dataset.tab==='ladder' && !ldWord) ldNew();
     if(b.dataset.tab==='words'){ renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
   });
@@ -1991,6 +2013,98 @@ function bpPop(b){
   }
 }
 $('#bpSay').addEventListener('click', () => { if(bpTarget && !bpLocked) bpStartSound(); });
+
+// ---------- trace letters: draw over the faint letter; the page checks how well the letter was covered ----------
+let trMode = 'vowel', trCur = null, trDrawing = false, trLast = null, trDone = false;
+const trGuide = $('#trGuide'), trInk = $('#trInk');
+function trPool(){ return (trMode === 'vowel' ? VOWELS : trMode === 'cons' ? CONS : [...VOWELS, ...CONS]).filter(c => c.ch); }
+function trGlyph(ctx, size, ch, mode, width){
+  // draws the letter centred, shrunk if it is wide; mode 'fill' or 'stroke'
+  let fs = size * 0.62;
+  ctx.font = `${fs}px "Noto Sans Devanagari", system-ui, sans-serif`;
+  const w = ctx.measureText(ch).width;
+  if(w > size * 0.8){ fs = fs * size * 0.8 / w; ctx.font = `${fs}px "Noto Sans Devanagari", system-ui, sans-serif`; }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if(mode === 'stroke'){ ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.strokeText(ch, size / 2, size * 0.52); }
+  ctx.fillText(ch, size / 2, size * 0.52);
+}
+function trSetup(){
+  const box = $('#trStage').getBoundingClientRect();
+  if(!box.width) return false;
+  const dpr = window.devicePixelRatio || 1, px = Math.round(box.width * dpr);
+  [trGuide, trInk].forEach(c => { c.width = px; c.height = px; });
+  return true;
+}
+function trDrawGuide(){
+  const size = trGuide.width, g = trGuide.getContext('2d');
+  g.clearRect(0, 0, size, size);
+  g.fillStyle = '#d6cdea';
+  trGlyph(g, size, trCur.ch, 'fill');
+}
+function trNew(){
+  if(!trSetup()) return;
+  trCur = rand(trPool()); trDone = false;
+  trDrawGuide();
+  trInk.getContext('2d').clearRect(0, 0, trInk.width, trInk.height);
+  $('#trMsg').textContent = ''; $('#trMsg').className = 'msg';
+  say(trCur.ch);
+}
+function trPos(e){
+  const r = trInk.getBoundingClientRect();
+  return [(e.clientX - r.left) * trInk.width / r.width, (e.clientY - r.top) * trInk.height / r.height];
+}
+trInk.addEventListener('pointerdown', e => {
+  if(!trCur) return;
+  e.preventDefault(); trInk.setPointerCapture(e.pointerId);
+  trDrawing = true; trLast = trPos(e);
+  const c = trInk.getContext('2d'); c.fillStyle = '#e4572e';
+  c.beginPath(); c.arc(trLast[0], trLast[1], trInk.width * 0.0375, 0, Math.PI * 2); c.fill();
+});
+trInk.addEventListener('pointermove', e => {
+  if(!trDrawing) return;
+  e.preventDefault();
+  const c = trInk.getContext('2d'), p = trPos(e);
+  c.strokeStyle = '#e4572e'; c.lineWidth = trInk.width * 0.075; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(trLast[0], trLast[1]); c.lineTo(p[0], p[1]); c.stroke();
+  trLast = p;
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => trInk.addEventListener(ev, () => { trDrawing = false; }));
+function trCheck(){
+  if(!trCur || trDone) return;
+  const N = 160;
+  const mk = () => { const c = document.createElement('canvas'); c.width = N; c.height = N; return c; };
+  const m = mk(), a = mk(), k = mk();
+  let c = m.getContext('2d'); c.fillStyle = '#000'; trGlyph(c, N, trCur.ch, 'fill');
+  c = a.getContext('2d'); c.fillStyle = '#000'; c.strokeStyle = '#000'; trGlyph(c, N, trCur.ch, 'stroke', N * 0.12);
+  k.getContext('2d').drawImage(trInk, 0, 0, N, N);
+  const md = m.getContext('2d').getImageData(0, 0, N, N).data, ad = a.getContext('2d').getImageData(0, 0, N, N).data, kd = k.getContext('2d').getImageData(0, 0, N, N).data;
+  let glyph = 0, covered = 0, ink = 0, outside = 0;
+  for(let i = 3; i < md.length; i += 4){
+    const onGlyph = md[i] > 100, inked = kd[i] > 100, near = ad[i] > 100;
+    if(onGlyph){ glyph++; if(inked) covered++; }
+    if(inked){ ink++; if(!near) outside++; }
+  }
+  const cover = glyph ? covered / glyph : 0, stray = ink ? outside / ink : 1;
+  if(ink < 20){ $('#trMsg').className = 'msg bad'; $('#trMsg').textContent = 'Trace the letter first ✏️'; return; }
+  if(cover >= 0.6 && stray <= 0.4){
+    trDone = true; addStar();
+    $('#trMsg').className = 'msg good'; $('#trMsg').textContent = 'शाबास! ⭐ Great tracing';
+    say('शाबास');
+    setTimeout(() => { if($('#trace.show')) trNew(); }, 1800);
+  } else {
+    $('#trMsg').className = 'msg bad';
+    $('#trMsg').textContent = cover < 0.6 ? 'Cover the whole letter, then check again' : 'Stay closer to the letter, then try again';
+  }
+}
+document.querySelectorAll('.tr-mode').forEach(b => b.addEventListener('click', () => {
+  trMode = b.dataset.mode;
+  document.querySelectorAll('.tr-mode').forEach(x => x.classList.toggle('active', x === b));
+  trNew();
+}));
+$('#trClear').addEventListener('click', () => { trInk.getContext('2d').clearRect(0, 0, trInk.width, trInk.height); $('#trMsg').textContent = ''; trDone = false; });
+$('#trCheck').addEventListener('click', trCheck);
+$('#trNext').addEventListener('click', trNew);
+$('#trSay').addEventListener('click', () => { if(trCur) say(trCur.ch); });
 
 // ---------- catch the letter: letters fall, catch the one that makes the sound the voice says ----------
 let ctTarget = null, ctScore = 0, ctLocked = false, ctTimer = null, ctRepeat = null;
