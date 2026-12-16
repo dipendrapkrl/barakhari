@@ -47,6 +47,8 @@
   .rung { min-width:150px; padding:10px 18px; border-radius:12px; font-size:2rem; background:var(--card); border:2px dashed var(--muted); color:var(--muted); }
   .rung.done { border:2px solid var(--good); color:var(--ink); background:#1f3b2c; }
   .rung.now { border:2px solid var(--acc3); color:var(--acc3); }
+  .sound-bar { margin:10px 0 0; }
+  .soundBtn { white-space:nowrap; }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
   .chart-wrap { overflow:auto; max-height:72vh; border-radius:14px; background:var(--card); box-shadow:0 3px 0 #0b0812; }
@@ -255,6 +257,7 @@
 </nav>
 <main>
   <section id="letters" class="show">
+    <div class="sound-bar"><button class="btn alt soundBtn"></button></div>
     <h2>स्वर · Vowels (tap to hear)</h2>
     <div class="grid" id="vowels"></div>
     <h2>व्यञ्जन · Consonants (tap to hear)</h2>
@@ -268,7 +271,7 @@
       <div class="chooser" id="bVow" style="margin-top:10px"></div>
       <div class="combo"><span class="big" id="bLeft">क</span><span class="op">+</span><span class="big" id="bRight">?</span><span class="op">=</span><span class="out" id="bOut">?</span></div>
       <div class="hint" id="bRom"></div>
-      <div><button class="btn alt" id="bSay">🔊 Hear</button></div>
+      <div><button class="btn alt" id="bSay">🔊 Hear</button> <button class="btn alt soundBtn"></button></div>
       <div class="msg" id="bMsg"></div>
     </div>
     <h2>Pick a consonant</h2>
@@ -280,6 +283,7 @@
   </section>
 
   <section id="chartTab">
+    <div class="sound-bar"><button class="btn alt soundBtn"></button></div>
     <p class="hint">Every consonant with every vowel sign. Tap any box to hear it.</p>
     <div class="chart-wrap"><table class="chart" id="chart"></table></div>
   </section>
@@ -294,6 +298,7 @@
       <div class="msg" id="wMsg"></div>
       <div>
         <button class="btn alt" id="wSay">🔊 सुन्नुहोस् · Hear it</button>
+        <button class="btn alt soundBtn"></button>
         <button class="btn alt" id="wReset">↺ Reset</button>
         <button class="btn" id="wNext">Next →</button>
       </div>
@@ -307,7 +312,7 @@
       <div><button class="btn" id="spMic">🎤 Press and say the letter</button></div>
       <div class="msg" id="spState"></div>
       <div class="msg" id="spMsg"></div>
-      <div><button class="btn alt" id="spNext">Next →</button></div>
+      <div><button class="btn alt" id="spNext">Next →</button> <button class="btn alt soundBtn"></button></div>
     </div>
   </section>
   <section id="qletters">
@@ -320,7 +325,7 @@
       </div>
       <div class="lq-stage"><div class="lq-letter" id="lqLetter">🔊</div></div>
       <div class="prompt" id="lqPrompt" style="font-size:2rem">सुनेर छान्नुहोस् · Listen and pick</div>
-      <div><button class="btn alt" id="lqSay">🔊 Hear again</button> <button class="btn alt repeatBtn"></button></div>
+      <div><button class="btn alt" id="lqSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button></div>
       <div class="prompt" id="lqArrow" style="font-size:2rem;min-height:2.6rem"></div>
       <div class="opts" id="lqOpts"></div>
       <div class="msg" id="lqMsg"></div>
@@ -329,13 +334,14 @@
     <div class="confetti-layer" id="lqFx"></div>
   </section>
   <section id="nums">
+    <div class="sound-bar"><button class="btn alt soundBtn"></button></div>
     <div id="numGrid"></div>
   </section>
   <section id="balloon">
     <div class="panel">
       <div class="hint">Listen to the sound, then pop the balloon with that letter.</div>
       <div class="prompt" id="bpPrompt">🔊</div>
-      <div><button class="btn alt" id="bpSay">🔊 Hear again</button> <button class="btn alt repeatBtn"></button></div>
+      <div><button class="btn alt" id="bpSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button></div>
       <div class="msg" id="bpMsg"></div>
       <div class="hint" id="bpScore">Score: 0</div>
     </div>
@@ -345,7 +351,7 @@
     <div class="panel">
       <div class="hint">Listen to the sound, then catch the falling letter that makes that sound.</div>
       <div class="prompt" id="ctPrompt">🔊</div>
-      <div><button class="btn alt" id="ctSay">🔊 Hear again</button> <button class="btn alt repeatBtn"></button></div>
+      <div><button class="btn alt" id="ctSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button></div>
       <div class="msg" id="ctMsg"></div>
       <div class="hint" id="ctScore">Score: 0</div>
     </div>
@@ -358,14 +364,14 @@
       <div class="ld-steps" id="ldSteps"></div>
       <div class="bank" id="ldChoices"></div>
       <div class="msg" id="ldMsg"></div>
-      <div><button class="btn alt" id="ldSay">🔊 Hear word</button> <button class="btn" id="ldNext">Next →</button></div>
+      <div><button class="btn alt" id="ldSay">🔊 Hear word</button> <button class="btn alt soundBtn"></button> <button class="btn" id="ldNext">Next →</button></div>
     </div>
   </section>
   <section id="quiz">
     <div class="panel">
       <div class="hint">Listen to the sound, then pick the matching letter.</div>
       <div class="prompt" id="qPrompt"></div>
-      <div><button class="btn alt" id="qSay">🔊 Hear again</button></div>
+      <div><button class="btn alt" id="qSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button></div>
       <div class="opts" id="qOpts"></div>
       <div class="msg" id="qMsg"></div>
       <div class="hint" id="qScore"></div>
@@ -598,8 +604,16 @@ function robotChainInput(){
   return robotIn;
 }
 // every recorded clip is created through here, so the robotic effect applies when it is chosen
+const liveAudio = new Set();
+function stopAllSound(){
+  try{ speechSynthesis.cancel(); }catch(e){}
+  liveAudio.forEach(a => { try{ a.pause(); }catch(e){} });
+  liveAudio.clear();
+}
 function makeAudio(src){
   const a = new Audio(src);
+  liveAudio.add(a);
+  a.addEventListener('ended', () => liveAudio.delete(a));
   if(soundMode === 'robot'){
     try{
       const input = robotChainInput();
@@ -938,7 +952,24 @@ document.getElementById('clearBtn').addEventListener('click', async () => {
 // sound choice: author recordings or the device voice
 const soundSel = document.getElementById('soundSel');
 soundSel.value = soundMode;
-soundSel.addEventListener('change', e => { soundMode = e.target.value; store.set('ne-sound', soundMode); });
+soundSel.addEventListener('change', e => { soundMode = e.target.value; store.set('ne-sound', soundMode); setSoundBtns(); });
+// a button beside each Hear button: switches between Default, Author and Modded author voice
+const SOUND_MODES = [['default', 'Default'], ['author', 'Author'], ['robot', 'Modded']];
+function setSoundBtns(){
+  const name = (SOUND_MODES.find(m => m[0] === soundMode) || SOUND_MODES[1])[1];
+  document.querySelectorAll('.soundBtn').forEach(b => { b.textContent = '🎚 Voice: ' + name; });
+}
+document.querySelectorAll('.soundBtn').forEach(b => b.addEventListener('click', () => {
+  const i = SOUND_MODES.findIndex(m => m[0] === soundMode);
+  soundMode = SOUND_MODES[(i + 1) % SOUND_MODES.length][0];
+  store.set('ne-sound', soundMode);
+  soundSel.value = soundMode;
+  setSoundBtns();
+  // play the current sound in the new voice so the change can be heard
+  const hear = document.querySelector('section.show [id$="Say"]');
+  if(hear) hear.click();
+}));
+setSoundBtns();
 
 // ---------- tabs ----------
 // the header shows the name of the tab that is open
@@ -1288,7 +1319,10 @@ function checkWord(){
   const ok = fill.every((ti,k)=> tiles[ti] === W.s[k]);
   if(ok){
     $('#wMsg').className = 'msg good'; $('#wMsg').textContent = `शाबास! ${W.w} = ${W.en}`;
-    sayParts(W.s, 100, highlightSlot); addStar();
+    addStar();
+    const myWord = wi;
+    // read the word, then move on by itself (unless the child already left this word)
+    sayParts(W.s, 100, k => { highlightSlot(k); if(k === -1) setTimeout(() => { if(wi === myWord && $('#words.show')) nextWord(); }, 1200); });
   } else {
     $('#wMsg').className = 'msg bad'; $('#wMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
     const spelled = fill.map(ti=>tiles[ti]).join('');
@@ -1299,7 +1333,40 @@ function checkWord(){
 }
 $('#wSay').addEventListener('click', ()=>sayParts(WORDS[wi].s, 100, highlightSlot));
 $('#wReset').addEventListener('click', ()=>{ fill=[]; $('#wMsg').textContent=''; renderWord(); });
-$('#wNext').addEventListener('click', ()=>{ wi=(wi+1)%WORDS.length; loadWord(); $('#wMsg').textContent=''; renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); });
+function nextWord(){ wi=(wi+1)%WORDS.length; loadWord(); $('#wMsg').textContent=''; renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
+$('#wNext').addEventListener('click', nextWord);
+
+
+// ---------- app minimised or screen off: stop all sound; keep the screen on while the app is in use ----------
+let wakeLock = null, idleTimer = null;
+const IDLE_MS = 15 * 60 * 1000;            // let the screen sleep again after 15 minutes without a touch or key
+async function keepAwake(){
+  try{
+    if(!('wakeLock' in navigator) || wakeLock || document.hidden) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  }catch(e){ wakeLock = null; }
+}
+function noteActivity(){
+  clearTimeout(idleTimer);
+  keepAwake();
+  idleTimer = setTimeout(() => { try{ if(wakeLock) wakeLock.release(); }catch(e){} wakeLock = null; }, IDLE_MS);
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, noteActivity, {passive:true}));
+noteActivity();
+function whenHidden(){
+  stopAllSound();
+  lqStopRepeat(); bpStopRepeat(); ctStopRepeat();
+  clearInterval(ctTimer); ctTimer = null;
+  clearTimeout(lqTimer);
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ whenHidden(); return; }
+  noteActivity();
+  // coming back: restart the falling letters; the sound plays again when the child taps Hear
+  if(document.querySelector('#catch.show')) ctEnter();
+});
+window.addEventListener('pagehide', whenHidden);
 
 // ---------- quiz ----------
 let quizCur = null, qScore = 0, qTotal = 0, qLocked = false;
