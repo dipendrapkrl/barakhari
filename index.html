@@ -1833,7 +1833,7 @@ function ldRender(){
     return `<div class="rung ${cls}">${i < ldStep ? p : '?'}</div>`;
   }).reverse().join('');
   const correct = ldWord.s[ldStep];
-  const others = shuffle(ldPieces().filter(p => p !== correct)).slice(0, 3);
+  const others = shuffle(ldPieces().filter(p => p !== correct)).slice(0, 5);
   $('#ldChoices').innerHTML = shuffle([correct, ...others]).map(p => `<button class="tile" data-v="${p}">${p}</button>`).join('');
   $('#ldChoices').querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => ldPick(t)));
 }
@@ -1951,7 +1951,7 @@ function loadWord(){
   fill = [];
   // beginner mode offers plain letters as the wrong choices; otherwise barakhari pieces
   const pool = beginner ? [...VOWELS, ...CONS].map(c => c.ch).filter(c => [...c].length === 1) : DISTRACTORS;
-  const extras = shuffle(pool.filter(x=>!W.s.includes(x))).slice(0, 2);
+  const extras = shuffle(pool.filter(x=>!W.s.includes(x))).slice(0, Math.max(0, 6 - W.s.length));   // six tiles to choose from
   tiles = shuffle([...W.s, ...extras]);
 }
 function renderWord(){
