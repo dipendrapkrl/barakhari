@@ -1405,7 +1405,7 @@ function lqNext(){
   const opts = new Set([lqCur.ch]);
   while(opts.size < 4) opts.add(rand(pool).ch);
   lqShowLetter('🔊', 'in');
-  $('#lqOpts').innerHTML = shuffle([...opts]).map((o,i) => `<button data-v="${o}"><span class="num">${i+1}</span>${o}</button>`).join('');
+  $('#lqOpts').innerHTML = shuffle([...opts]).map((o,i) => `<button data-v="${o}">${o}</button>`).join('');
   $('#lqOpts').querySelectorAll('button').forEach(b => b.addEventListener('click', () => lqAnswer(b)));
   $('#lqMsg').textContent = '';
   lqScoreText();
@@ -1960,7 +1960,7 @@ function renderWord(){
   $('#wEmoji').textContent = W.em;
   $('#wHint').textContent = `${W.en} · ${W.r}`;
   $('#wSlots').innerHTML = W.s.map((_,k)=>`<button class="slot ${fill[k]!==undefined?'filled':''}" data-k="${k}">${fill[k]!==undefined?tiles[fill[k]]:''}</button>`).join('');
-  $('#wBank').innerHTML = tiles.map((t,i)=>`<button class="tile" data-i="${i}" ${fill.includes(i)?'disabled':''}><span class="num">${i+1}</span>${t}</button>`).join('');
+  $('#wBank').innerHTML = tiles.map((t,i)=>`<button class="tile" data-i="${i}" ${fill.includes(i)?'disabled':''}>${t}</button>`).join('');
   $('#wSlots').querySelectorAll('.slot').forEach(s=>s.addEventListener('click', ()=>{
     const k = +s.dataset.k; if(k < fill.length){ fill.length = k; $('#wMsg').textContent=''; renderWord(); }
   }));
@@ -2046,7 +2046,7 @@ function newQ(){
   }
   quizCur = { form: correct, roman: romanOf(c,m) };
   $('#qPrompt').textContent = '';
-  $('#qOpts').innerHTML = shuffle([...opts]).map((o,i)=>`<button data-v="${o}"><span class="num">${i+1}</span>${o}</button>`).join('');
+  $('#qOpts').innerHTML = shuffle([...opts]).map((o,i)=>`<button data-v="${o}">${o}</button>`).join('');
   $('#qMsg').textContent = '';
   $('#qScore').textContent = `Score: ${qScore} / ${qTotal}`;
   $('#qOpts').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>answer(b)));
