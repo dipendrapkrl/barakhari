@@ -2058,13 +2058,13 @@ trInk.addEventListener('pointerdown', e => {
   e.preventDefault(); trInk.setPointerCapture(e.pointerId);
   trDrawing = true; trLast = trPos(e);
   const c = trInk.getContext('2d'); c.fillStyle = '#e4572e';
-  c.beginPath(); c.arc(trLast[0], trLast[1], trInk.width * 0.0375, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(trLast[0], trLast[1], trInk.width * 0.028, 0, Math.PI * 2); c.fill();
 });
 trInk.addEventListener('pointermove', e => {
   if(!trDrawing) return;
   e.preventDefault();
   const c = trInk.getContext('2d'), p = trPos(e);
-  c.strokeStyle = '#e4572e'; c.lineWidth = trInk.width * 0.075; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = '#e4572e'; c.lineWidth = trInk.width * 0.056; c.lineCap = 'round'; c.lineJoin = 'round';
   c.beginPath(); c.moveTo(trLast[0], trLast[1]); c.lineTo(p[0], p[1]); c.stroke();
   trLast = p;
 });
@@ -2086,14 +2086,14 @@ function trCheck(){
   }
   const cover = glyph ? covered / glyph : 0, stray = ink ? outside / ink : 1;
   if(ink < 20){ $('#trMsg').className = 'msg bad'; $('#trMsg').textContent = 'Trace the letter first ✏️'; return; }
-  if(cover >= 0.6 && stray <= 0.4){
+  if(cover >= 0.5 && stray <= 0.4){
     trDone = true; addStar();
     $('#trMsg').className = 'msg good'; $('#trMsg').textContent = 'शाबास! ⭐ Great tracing';
     say('शाबास');
     setTimeout(() => { if($('#trace.show')) trNew(); }, 1800);
   } else {
     $('#trMsg').className = 'msg bad';
-    $('#trMsg').textContent = cover < 0.6 ? 'Cover the whole letter, then check again' : 'Stay closer to the letter, then try again';
+    $('#trMsg').textContent = cover < 0.5 ? 'Cover the whole letter, then check again' : 'Stay closer to the letter, then try again';
   }
 }
 document.querySelectorAll('.tr-mode').forEach(b => b.addEventListener('click', () => {
