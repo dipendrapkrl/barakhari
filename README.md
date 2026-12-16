@@ -23,6 +23,7 @@ A simple, free web page that teaches Nepali letters (वर्णमाला) a
 - **Default voice:** uses the device's Nepali text-to-speech voice. If the device has no Nepali voice, a Hindi voice is used.
 - **Author voice:** plays recorded audio of each letter and combination.
 - **Modded author voice:** the same recordings with a crisper sound added in the browser.
+- **Nepali AI voice (female / male):** clips made once with Azure's two neural Nepali voices (Hemkala and Sagar) for every letter, barakhari, word and number, so words sound Nepali, not Hindi, on every device. These choices appear only when `audio/neural/` has been generated.
 - Compound syllables are spoken in parts with short pauses, so a word can be sounded out.
 
 ### Other
@@ -48,6 +49,7 @@ python3 -m http.server 8000
 | --- | --- |
 | `index.html` | The whole learning page (HTML, CSS and JavaScript in one file) |
 | `audio/` | Recorded letters (`01.mp3`–`49.mp3`) and barakhari combinations (`bara/B##-##.mp3`) |
+| `audio/neural/` | Nepali AI voice clips and `index.json` (text → file), made by `scripts/neural-voice.mjs` |
 | `recorder.html` | Recording page for adding or replacing sounds. It downloads a zip with a `manifest.json` |
 | `manifest.json`, `sw.js`, `icons/` | Install-as-app and offline support |
 
@@ -58,6 +60,18 @@ python3 -m http.server 8000
 3. Convert the clips to `audio/` (trimmed, mono MP3) and commit the changes.
 
 Letters without a recording fall back to the device voice.
+
+## Making the Nepali AI voice clips
+
+Needs an Azure Speech service resource (the free tier covers it), Node 18+ and ffmpeg:
+
+```bash
+export AZURE_SPEECH_KEY=... AZURE_SPEECH_REGION=eastus
+node scripts/neural-voice.mjs --sample   # a few clips in both Nepali voices, to compare
+node scripts/neural-voice.mjs            # all clips, into audio/neural/female/ and audio/neural/male/
+```
+
+Run it again after adding words: existing clips are kept. Words the voice gets wrong can be respelled in `RESPELL` in the script.
 
 ## Notes
 
