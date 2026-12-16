@@ -300,6 +300,7 @@
         <button class="btn alt" id="wSay">🔊 सुन्नुहोस् · Hear it</button>
         <button class="btn alt soundBtn"></button>
         <button class="btn alt" id="wReset">↺ Reset</button>
+        <button class="btn alt" id="wBeginner"></button>
         <button class="btn" id="wNext">Next →</button>
       </div>
     </div>
@@ -1934,15 +1935,23 @@ renderTurn();
 // ---------- word builder ----------
 // words come up in random order, and a word is not repeated until all the others have been asked
 let wordBag = [];
+// beginner mode: only words made of plain letters (vowels and consonants), no vowel signs, so no barakhari
+let beginner = store.get('ne-beginner', false);
+const isPlainWord = w => w.s.every(x => [...x].length === 1);
+function wordPool(){ return WORDS.map((w, i) => i).filter(i => !beginner || isPlainWord(WORDS[i])); }
 function randomWordIndex(){
-  if(!wordBag.length) wordBag = shuffle(WORDS.map((_, i) => i)).filter(i => i !== wi);
+  if(!wordBag.length) wordBag = shuffle(wordPool()).filter(i => i !== wi);
+  if(!wordBag.length) wordBag = wordPool();
   return wordBag.pop();
 }
-let wi = Math.floor(Math.random() * WORDS.length), fill = [], tiles = [];
+let wi = 0, fill = [], tiles = [];
+wi = wordPool()[Math.floor(Math.random() * wordPool().length)];
 function loadWord(){
   const W = WORDS[wi];
   fill = [];
-  const extras = shuffle(DISTRACTORS.filter(x=>!W.s.includes(x))).slice(0, 2);
+  // beginner mode offers plain letters as the wrong choices; otherwise barakhari pieces
+  const pool = beginner ? [...VOWELS, ...CONS].map(c => c.ch).filter(c => [...c].length === 1) : DISTRACTORS;
+  const extras = shuffle(pool.filter(x=>!W.s.includes(x))).slice(0, 2);
   tiles = shuffle([...W.s, ...extras]);
 }
 function renderWord(){
@@ -1979,6 +1988,15 @@ function checkWord(){
   }
 }
 $('#wSay').addEventListener('click', ()=>sayParts(WORDS[wi].s, 100, highlightSlot));
+function setBeginnerBtn(){ const b = $('#wBeginner'); b.textContent = '🌱 Beginner: ' + (beginner ? 'On' : 'Off'); b.classList.toggle('on', beginner); }
+setBeginnerBtn();
+$('#wBeginner').addEventListener('click', () => {
+  beginner = !beginner; store.set('ne-beginner', beginner); setBeginnerBtn();
+  wordBag = [];
+  if(!beginner || !isPlainWord(WORDS[wi])){ wi = randomWordIndex(); }
+  loadWord(); $('#wMsg').textContent = ''; renderWord();
+  say(WORDS[wi].w + ' लेख्नुहोस्');
+});
 $('#wReset').addEventListener('click', ()=>{ fill=[]; $('#wMsg').textContent=''; renderWord(); });
 function nextWord(){ wi=randomWordIndex(); loadWord(); $('#wMsg').textContent=''; renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
 $('#wNext').addEventListener('click', nextWord);
