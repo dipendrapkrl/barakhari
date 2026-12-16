@@ -1932,7 +1932,13 @@ $('#turnBtn').addEventListener('click', () => {
 renderTurn();
 
 // ---------- word builder ----------
-let wi = 0, fill = [], tiles = [];
+// words come up in random order, and a word is not repeated until all the others have been asked
+let wordBag = [];
+function randomWordIndex(){
+  if(!wordBag.length) wordBag = shuffle(WORDS.map((_, i) => i)).filter(i => i !== wi);
+  return wordBag.pop();
+}
+let wi = Math.floor(Math.random() * WORDS.length), fill = [], tiles = [];
 function loadWord(){
   const W = WORDS[wi];
   fill = [];
@@ -1974,7 +1980,7 @@ function checkWord(){
 }
 $('#wSay').addEventListener('click', ()=>sayParts(WORDS[wi].s, 100, highlightSlot));
 $('#wReset').addEventListener('click', ()=>{ fill=[]; $('#wMsg').textContent=''; renderWord(); });
-function nextWord(){ wi=(wi+1)%WORDS.length; loadWord(); $('#wMsg').textContent=''; renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
+function nextWord(){ wi=randomWordIndex(); loadWord(); $('#wMsg').textContent=''; renderWord(); say(WORDS[wi].w + ' लेख्नुहोस्'); }
 $('#wNext').addEventListener('click', nextWord);
 
 
