@@ -15,6 +15,7 @@ A simple, free web page that teaches Nepali letters (वर्णमाला) a
 - **शब्द · Build Words:** put the syllables of a word in order using puzzle tiles. Each word has a picture.
 - **🎤 Say the Letter:** the child says the letter out loud and the page checks it. Matching is tolerant of small differences.
 - **✨ अक्षर खेल · Letter Quiz:** listen to the sound and pick the matching letter. The sound repeats every 2 seconds until answered. Optional side mode shows which child's turn it is.
+- **✏️ अक्षर लेख्ने · Trace Letters:** trace each letter with a finger. The child follows numbered strokes and dots in the correct order and direction, with a short vibration on each dot (on phones that support it). *Show me* demonstrates the strokes. One finger only, and palm touches are ignored.
 - **🎈 बलुन · Balloon Pop:** listen to the letter and pop the balloon that shows it. Wrong taps are allowed and cost no points.
 - **खेल · Quiz:** listen to a barakhari sound and pick the right written form.
 - **संख्या · Numbers:** numbers in four groups: 1–20, 10–100, 100–1000 and 1000–10000. Each card shows Devanagari digits, Arabic digits and the Nepali word.
@@ -48,6 +49,8 @@ python3 -m http.server 8000
 | `index.html` | The whole learning page (HTML, CSS and JavaScript in one file) |
 | `audio/` | Recorded letters (`01.mp3`–`49.mp3`) and barakhari combinations (`bara/B##-##.mp3`) |
 | `audio/neural/` | Nepali AI voice clips and `index.json` (text → file), made by `scripts/neural-voice.mjs` |
+| `strokes.html` | Editor for the stroke order of each letter. Draw the strokes in order, then download `strokes.json` |
+| `fonts/` | Noto Sans Devanagari, so letters are drawn the same on every device |
 | `recorder.html` | Recording page for adding or replacing sounds. It downloads a zip with a `manifest.json` |
 | `manifest.json`, `sw.js`, `icons/` | Install-as-app and offline support |
 
