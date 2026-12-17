@@ -2114,16 +2114,27 @@ function trPos(e){
   const r = trInk.getBoundingClientRect();
   return [(e.clientX - r.left) * trInk.width / r.width, (e.clientY - r.top) * trInk.height / r.height];
 }
+// one finger only: extra fingers are ignored, and a large contact (a resting palm) is rejected;
+// while a stylus is in use, touches are ignored as well
+let trActiveId = null, trPenUntil = 0;
 trInk.addEventListener('pointerdown', e => {
   if(!trCur) return;
-  e.preventDefault(); trInk.setPointerCapture(e.pointerId);
+  e.preventDefault();
+  if(!e.isPrimary || trActiveId !== null) return;                       // a second finger
+  if(e.pointerType === 'pen') trPenUntil = Date.now() + 3000;
+  if(e.pointerType === 'touch'){
+    if(Math.max(e.width || 0, e.height || 0) > 40) return;               // palm-sized contact
+    if(Date.now() < trPenUntil) return;                                  // hand resting while using a stylus
+  }
+  trActiveId = e.pointerId;
+  try{ trInk.setPointerCapture(e.pointerId); }catch(err){}
   trDrawing = true; trLast = trPos(e);
   const c = trInk.getContext('2d'); c.fillStyle = '#e4572e';
   c.beginPath(); c.arc(trLast[0], trLast[1], trInk.width * 0.0175, 0, Math.PI * 2); c.fill();
   trTouchDots(trLast, trLast);
 });
 trInk.addEventListener('pointermove', e => {
-  if(!trDrawing) return;
+  if(!trDrawing || e.pointerId !== trActiveId) return;
   e.preventDefault();
   const c = trInk.getContext('2d'), p = trPos(e);
   c.strokeStyle = '#e4572e'; c.lineWidth = trInk.width * 0.035; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -2131,7 +2142,7 @@ trInk.addEventListener('pointermove', e => {
   trTouchDots(trLast, p);
   trLast = p;
 });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => trInk.addEventListener(ev, () => { trDrawing = false; }));
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => trInk.addEventListener(ev, e => { if(e.pointerId === trActiveId){ trDrawing = false; trActiveId = null; } }));
 function trCheck(){
   if(!trCur || trDone) return;
   const N = 160;
