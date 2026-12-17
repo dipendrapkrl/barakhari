@@ -6,6 +6,7 @@
 <title>Nepali Barakhari Learning Lab</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&display=swap" rel="stylesheet">
 <style>
+  @font-face { font-family:'Noto Sans Devanagari'; src:url('fonts/NotoSansDevanagari.woff2') format('woff2'); font-display:swap; }
   :root { --bg:#fff8ef; --card:#ffffff; --ink:#2b2140; --muted:#7a6f8f; --acc:#e4572e; --acc2:#17a398; --acc3:#ffb627; --good:#2e9d4f; --bad:#d64545; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:'Noto Sans Devanagari', system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:1.2rem; }
@@ -2101,7 +2102,14 @@ function trTouchDots(a, b){
   });
   if(hit){ try{ navigator.vibrate && navigator.vibrate(30); }catch(e){} trDrawDots(); }
 }
+let trFontReady = false;
 function trNew(){
+  // wait for the letter font once, so the faint letter and its dots are drawn with the same font
+  if(!trFontReady){
+    const ok = () => { trFontReady = true; if($('#trace.show')) trNew(); };
+    (document.fonts && document.fonts.load) ? document.fonts.load('40px "Noto Sans Devanagari"', 'अ').then(ok, ok) : ok();
+    return;
+  }
   if(!trSetup()) return;
   trCur = rand(trPool()); trDone = false;
   trDrawGuide();

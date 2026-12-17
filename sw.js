@@ -1,6 +1,6 @@
 const CACHE = 'barakhari-v1';
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.json'])));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.json', './fonts/NotoSansDevanagari.woff2'])));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
