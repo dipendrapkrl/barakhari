@@ -359,7 +359,8 @@
         <button class="btn alt tr-mode" data-mode="both">Both</button>
       </div>
       <div class="hint">Trace the letter with your finger.</div>
-      <div class="tr-stage" id="trStage"><canvas id="trGuide"></canvas><canvas id="trInk"></canvas></div>
+      <div class="tr-stage" id="trStage"><canvas id="trGuide"></canvas><canvas id="trInk"></canvas><canvas id="trDots" style="pointer-events:none"></canvas></div>
+      <div class="hint" id="trProg"></div>
       <div class="msg" id="trMsg"></div>
       <div>
         <button class="btn alt" id="trSay">🔊 Hear</button> <button class="btn alt soundBtn"></button>
@@ -2016,7 +2017,8 @@ $('#bpSay').addEventListener('click', () => { if(bpTarget && !bpLocked) bpStartS
 
 // ---------- trace letters: draw over the faint letter; the page checks how well the letter was covered ----------
 let trMode = 'vowel', trCur = null, trDrawing = false, trLast = null, trDone = false;
-const trGuide = $('#trGuide'), trInk = $('#trInk');
+const trGuide = $('#trGuide'), trInk = $('#trInk'), trDotsCv = $('#trDots');
+let trDots = [], trReached = [];
 function trPool(){ return (trMode === 'vowel' ? VOWELS : trMode === 'cons' ? CONS : [...VOWELS, ...CONS]).filter(c => c.ch); }
 function trGlyph(ctx, size, ch, mode, width){
   // draws the letter centred, shrunk if it is wide; mode 'fill' or 'stroke'
@@ -2032,7 +2034,7 @@ function trSetup(){
   const box = $('#trStage').getBoundingClientRect();
   if(!box.width) return false;
   const dpr = window.devicePixelRatio || 1, px = Math.round(box.width * dpr);
-  [trGuide, trInk].forEach(c => { c.width = px; c.height = px; });
+  [trGuide, trInk, trDotsCv].forEach(c => { c.width = px; c.height = px; });
   return true;
 }
 function trDrawGuide(){
@@ -2041,11 +2043,70 @@ function trDrawGuide(){
   g.fillStyle = '#d6cdea';
   trGlyph(g, size, trCur.ch, 'fill');
 }
+// main points of the letter: thin the letter to a centre line, then put dots at its ends, corners and along it
+function trThin(bin, N){
+  const at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N) ? 0 : bin[y * N + x];
+  for(let changed = true, guard = 0; changed && guard < 40; guard++){
+    changed = false;
+    for(let step = 0; step < 2; step++){
+      const del = [];
+      for(let y = 1; y < N - 1; y++) for(let x = 1; x < N - 1; x++){
+        if(!bin[y * N + x]) continue;
+        const p2 = at(x, y - 1), p3 = at(x + 1, y - 1), p4 = at(x + 1, y), p5 = at(x + 1, y + 1), p6 = at(x, y + 1), p7 = at(x - 1, y + 1), p8 = at(x - 1, y), p9 = at(x - 1, y - 1);
+        const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
+        if(B < 2 || B > 6) continue;
+        const seq = [p2, p3, p4, p5, p6, p7, p8, p9, p2];
+        let A = 0; for(let i = 0; i < 8; i++) if(!seq[i] && seq[i + 1]) A++;
+        if(A !== 1) continue;
+        if(step === 0 ? (p2 * p4 * p6 === 0 && p4 * p6 * p8 === 0) : (p2 * p4 * p8 === 0 && p2 * p6 * p8 === 0)) del.push(y * N + x);
+      }
+      if(del.length){ changed = true; del.forEach(i => { bin[i] = 0; }); }
+    }
+  }
+}
+function trMakeDots(ch){
+  const N = 160, cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+  const c = cv.getContext('2d'); c.fillStyle = '#000'; trGlyph(c, N, ch, 'fill');
+  const d = c.getImageData(0, 0, N, N).data, bin = new Uint8Array(N * N);
+  for(let i = 0; i < N * N; i++) bin[i] = d[i * 4 + 3] > 100 ? 1 : 0;
+  trThin(bin, N);
+  const pts = [], keys = [];
+  const nb = (x, y) => { let n = 0; for(let dy = -1; dy <= 1; dy++) for(let dx = -1; dx <= 1; dx++) if((dx || dy) && x + dx >= 0 && y + dy >= 0 && x + dx < N && y + dy < N && bin[(y + dy) * N + x + dx]) n++; return n; };
+  for(let y = 0; y < N; y++) for(let x = 0; x < N; x++) if(bin[y * N + x]){ const n = nb(x, y); (n === 1 || n >= 3 ? keys : pts).push([x, y]); }
+  const out = [], far = (q, m) => out.every(o => Math.hypot(o[0] - q[0], o[1] - q[1]) >= m);
+  keys.forEach(q => { if(far(q, 9)) out.push(q); });
+  pts.forEach(q => { if(far(q, 15)) out.push(q); });
+  return out.map(q => [q[0] / N, q[1] / N]);
+}
+function trDrawDots(){
+  const w = trDotsCv.width, g = trDotsCv.getContext('2d');
+  g.clearRect(0, 0, w, w);
+  trDots.forEach((q, i) => {
+    g.beginPath(); g.arc(q[0] * w, q[1] * w, w * 0.026, 0, Math.PI * 2);
+    g.fillStyle = trReached[i] ? '#2e9d4f' : '#ffb627'; g.fill();
+    g.lineWidth = w * 0.006; g.strokeStyle = trReached[i] ? '#1b6b34' : '#b87d00'; g.stroke();
+  });
+  const n = trReached.filter(Boolean).length;
+  $('#trProg').textContent = trDots.length ? `Touch every dot: ${n} / ${trDots.length}` : '';
+}
+// finger passes near a dot: it turns green and the phone buzzes briefly (on phones that support vibration)
+function trTouchDots(a, b){
+  const w = trInk.width, r = w * 0.05;
+  let hit = false;
+  trDots.forEach((q, i) => {
+    if(trReached[i]) return;
+    const px = q[0] * w, py = q[1] * w, dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L)) : 0;
+    if(Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy)) <= r){ trReached[i] = true; hit = true; }
+  });
+  if(hit){ try{ navigator.vibrate && navigator.vibrate(30); }catch(e){} trDrawDots(); }
+}
 function trNew(){
   if(!trSetup()) return;
   trCur = rand(trPool()); trDone = false;
   trDrawGuide();
   trInk.getContext('2d').clearRect(0, 0, trInk.width, trInk.height);
+  trDots = trMakeDots(trCur.ch); trReached = trDots.map(() => false); trDrawDots();
   $('#trMsg').textContent = ''; $('#trMsg').className = 'msg';
   say(trCur.ch);
 }
@@ -2059,6 +2120,7 @@ trInk.addEventListener('pointerdown', e => {
   trDrawing = true; trLast = trPos(e);
   const c = trInk.getContext('2d'); c.fillStyle = '#e4572e';
   c.beginPath(); c.arc(trLast[0], trLast[1], trInk.width * 0.0175, 0, Math.PI * 2); c.fill();
+  trTouchDots(trLast, trLast);
 });
 trInk.addEventListener('pointermove', e => {
   if(!trDrawing) return;
@@ -2066,6 +2128,7 @@ trInk.addEventListener('pointermove', e => {
   const c = trInk.getContext('2d'), p = trPos(e);
   c.strokeStyle = '#e4572e'; c.lineWidth = trInk.width * 0.035; c.lineCap = 'round'; c.lineJoin = 'round';
   c.beginPath(); c.moveTo(trLast[0], trLast[1]); c.lineTo(p[0], p[1]); c.stroke();
+  trTouchDots(trLast, p);
   trLast = p;
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => trInk.addEventListener(ev, () => { trDrawing = false; }));
@@ -2086,14 +2149,15 @@ function trCheck(){
   }
   const cover = glyph ? covered / glyph : 0, stray = ink ? outside / ink : 1;
   if(ink < 20){ $('#trMsg').className = 'msg bad'; $('#trMsg').textContent = 'Trace the letter first ✏️'; return; }
-  if(cover >= 0.4 && stray <= 0.4){
+  const dotsOk = !trDots.length || trReached.filter(Boolean).length >= Math.ceil(trDots.length * 0.8);
+  if(dotsOk && cover >= 0.4 && stray <= 0.4){
     trDone = true; addStar();
     $('#trMsg').className = 'msg good'; $('#trMsg').textContent = 'शाबास! ⭐ Great tracing';
     say('शाबास');
     setTimeout(() => { if($('#trace.show')) trNew(); }, 1800);
   } else {
     $('#trMsg').className = 'msg bad';
-    $('#trMsg').textContent = cover < 0.4 ? 'Cover the whole letter, then check again' : 'Stay closer to the letter, then try again';
+    $('#trMsg').textContent = !dotsOk ? 'Touch all the dots, then check again' : (cover < 0.4 ? 'Cover the whole letter, then check again' : 'Stay closer to the letter, then try again');
   }
 }
 document.querySelectorAll('.tr-mode').forEach(b => b.addEventListener('click', () => {
@@ -2101,7 +2165,7 @@ document.querySelectorAll('.tr-mode').forEach(b => b.addEventListener('click', (
   document.querySelectorAll('.tr-mode').forEach(x => x.classList.toggle('active', x === b));
   trNew();
 }));
-$('#trClear').addEventListener('click', () => { trInk.getContext('2d').clearRect(0, 0, trInk.width, trInk.height); $('#trMsg').textContent = ''; trDone = false; });
+$('#trClear').addEventListener('click', () => { trInk.getContext('2d').clearRect(0, 0, trInk.width, trInk.height); $('#trMsg').textContent = ''; trDone = false; trReached = trDots.map(() => false); trDrawDots(); });
 $('#trCheck').addEventListener('click', trCheck);
 $('#trNext').addEventListener('click', trNew);
 $('#trSay').addEventListener('click', () => { if(trCur) say(trCur.ch); });
