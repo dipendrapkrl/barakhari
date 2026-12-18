@@ -2252,7 +2252,7 @@ function bpPool(){
   if(!bpAllForms) bpAllForms = [...VOWELS.filter(c => c.ch), ...CONS.filter(c => c.ch).flatMap(c => CHART_VOWELS.filter(v => v.m > 0).map(v => ({ch: c.ch + MATRAS[v.m][0]}))), ...CONS.filter(c => c.ch)];
   return bpAllForms;
 }
-function setBpBeginnerBtn(){ const b = $('#bpBeginner'); b.textContent = '🌱 Beginner: ' + (bpBeginner ? 'On' : 'Off'); b.classList.toggle('on', bpBeginner); }
+function setBpBeginnerBtn(){ const b = $('#bpBeginner'); b.textContent = (bpBeginner ? '🌱 Beginner: On' : '🌳 Beginner: Off'); b.classList.toggle('on', bpBeginner); }
 setBpBeginnerBtn();
 $('#bpBeginner').addEventListener('click', () => {
   bpBeginner = !bpBeginner; store.set('ne-bp-beginner', bpBeginner); setBpBeginnerBtn();
@@ -2869,7 +2869,7 @@ function checkWord(){
   }
 }
 $('#wSay').addEventListener('click', ()=>sayParts(WORDS[wi].s, 100, highlightSlot));
-function setBeginnerBtn(){ const b = $('#wBeginner'); b.textContent = '🌱 Beginner: ' + (beginner ? 'On' : 'Off'); b.classList.toggle('on', beginner); }
+function setBeginnerBtn(){ const b = $('#wBeginner'); b.textContent = (beginner ? '🌱 Beginner: On' : '🌳 Beginner: Off'); b.classList.toggle('on', beginner); }
 setBeginnerBtn();
 $('#wBeginner').addEventListener('click', () => {
   beginner = !beginner; store.set('ne-beginner', beginner); setBeginnerBtn();
