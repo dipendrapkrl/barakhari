@@ -1611,11 +1611,19 @@ function makeAudio(src){
   a.addEventListener('ended', () => liveAudio.delete(a));
   return a;
 }
+// starting any new sound first cancels whatever is playing or still waiting to play (clips, device voice, and the rest of a word being spelled out)
+let playToken = 0, activeOnStep = null;
+function cancelSound(){
+  playToken++;
+  stopAllSound();
+  if(activeOnStep){ const f = activeOnStep; activeOnStep = null; try{ f(-1); }catch(e){} }   // clear any highlight
+}
 let quietUntil = 0;        // set while the last tab is reopened after a refresh, so nothing speaks by itself
 function say(text){
   if(Date.now() < quietUntil) return;
+  cancelSound();
   // a recording plays if one exists; if the file is missing, the device voice is used instead
-  if(usesClips()){ const clip = clipFor(text); if(clip){ speechSynthesis.cancel(); const a = makeAudio(clip); a.onerror = () => speakDevice(text); a.play().catch(() => speakDevice(text)); return; } }
+  if(usesClips()){ const clip = clipFor(text); if(clip){ const a = makeAudio(clip); a.onerror = () => speakDevice(text); a.play().catch(() => speakDevice(text)); return; } }
   speakDevice(text);
 }
 function speakDevice(text){
@@ -1697,14 +1705,16 @@ function highlightSlot(k){ document.querySelectorAll('#wSlots .slot').forEach((s
 const PART_PAUSE = {' ':450, ',':450, '।':750, '!':750, '?':750};
 function sayParts(parts, gap = 100, onStep = null, rate = 0.75, overlap = 0){
   if(Date.now() < quietUntil) return;
+  cancelSound();
+  const myToken = playToken; activeOnStep = onStep;
   try{
     if(!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
     const voices = speechSynthesis.getVoices();
     const v = pickVoice(voices);
     let i = 0;
     const next = () => {
-      if(i >= parts.length){ if(onStep) onStep(-1); return; }
+      if(myToken !== playToken) return;                    // a newer sound has started: this one stops here
+      if(i >= parts.length){ if(onStep) onStep(-1); if(activeOnStep === onStep) activeOnStep = null; return; }
       if(onStep) onStep(i);
       // a space or punctuation mark is a silent pause (milliseconds)
       if(PART_PAUSE[parts[i]] !== undefined){ const ms = PART_PAUSE[parts[i++]]; setTimeout(next, ms); return; }
