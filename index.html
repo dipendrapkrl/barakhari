@@ -54,7 +54,7 @@
   .rung.now { border:2px solid var(--acc3); color:var(--acc3); }
   .sound-bar { margin:10px 0 0; }
   .soundBtn { white-space:nowrap; }
-  .tr-stage { position:relative; width:min(96vw, 660px); aspect-ratio:1; margin:12px auto; border-radius:18px; overflow:hidden; background:#fffaf0; box-shadow:0 3px 0 #0b0812; touch-action:none; }
+  .tr-stage { position:relative; width:min(86vw, 440px); aspect-ratio:1; margin:12px auto; border-radius:18px; overflow:hidden; background:#fffaf0; box-shadow:0 3px 0 #0b0812; touch-action:none; }
   .tr-stage canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
@@ -2325,9 +2325,9 @@ function trResample(st){
   return out;
 }
 function trPool(){ return (trMode === 'vowel' ? VOWELS : trMode === 'cons' ? CONS : [...VOWELS, ...CONS]).filter(c => c.ch); }
-// the letter is drawn up to 1.5 times larger than the plain size, as large as still fits in the box
-let trMeasureCtx = null;
+// the letter is drawn as large as fits in the box (up to 3 times the plain size) so it fills most of it
 const trKCache = {};
+let trScratch = null;
 function trBase(ctx, size, ch){
   let fs = size * 0.62;
   ctx.font = `${fs}px "Noto Sans Devanagari", system-ui, sans-serif`;
@@ -2337,21 +2337,28 @@ function trBase(ctx, size, ch){
 }
 function trKFor(ch){
   if(trKCache[ch]) return trKCache[ch];
-  trMeasureCtx = trMeasureCtx || document.createElement('canvas').getContext('2d');
-  const c = trMeasureCtx, S = 1000, m = 30;
-  trBase(c, S, ch); c.textAlign = 'center'; c.textBaseline = 'middle';
-  const t = c.measureText(ch);
+  // measure the real ink of the plain-size letter on a small canvas, then find how far it can be enlarged
+  // the canvas must sit on the page: canvas text takes its language (and so the letter shapes) from the page
+  if(!trScratch){ trScratch = document.createElement('canvas'); trScratch.width = trScratch.height = 400; trScratch.style.cssText = 'position:fixed;left:-9999px;top:0;width:400px;height:400px;visibility:hidden;pointer-events:none'; document.body.appendChild(trScratch); }
+  const cv = trScratch;
+  const c = cv.getContext('2d', {willReadFrequently:true}); c.clearRect(0, 0, 400, 400); c.fillStyle = '#000';
+  trGlyph(c, 400, ch, 'fill', 0, 1);
+  const d = c.getImageData(0, 0, 400, 400).data;
+  let x0 = 400, x1 = 0, y0 = 400, y1 = 0;
+  for(let y = 0; y < 400; y++) for(let x = 0; x < 400; x++) if(d[(y*400 + x)*4 + 3] > 40){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+  if(x1 < x0) return 1;
+  const m = 16, ax = 200, ay = 208;                       // 4% margin; the letter is centred on (0.5, 0.52)
   const lim = (room, d) => d > 1 ? room / d : 9;
-  const K = Math.max(1, Math.min(1.5, lim(S/2 - m, t.actualBoundingBoxLeft), lim(S/2 - m, t.actualBoundingBoxRight), lim(S*0.52 - m, t.actualBoundingBoxAscent), lim(S*0.48 - m, t.actualBoundingBoxDescent)));
+  const K = Math.max(1, Math.min(3, lim(ax - m, ax - x0), lim(ax - m, x1 - ax), lim(ay - m, ay - y0), lim(400 - ay - m, y1 - ay)));
   if(document.fonts && document.fonts.check('10px "Noto Sans Devanagari"')) trKCache[ch] = K;   // only remember it once the real font is in use
   return K;
 }
 // a stroke point from the stroke data (made on the plain-size letter), moved to where the bigger letter is
 const trPt = (p, ch) => { const K = trKFor(ch); return [0.5 + (p[0] - 0.5) * K, 0.52 + (p[1] - 0.52) * K]; };
 const trStrokesFor = ch => STROKES[ch].map(st => st.map(p => trPt(p, ch)));
-function trGlyph(ctx, size, ch, mode, width){
+function trGlyph(ctx, size, ch, mode, width, forceK){
   // draws the letter centred; mode 'fill' or 'stroke'
-  const fs = trBase(ctx, size, ch) * trKFor(ch);
+  const fs = trBase(ctx, size, ch) * (forceK || trKFor(ch));
   ctx.font = `${fs}px "Noto Sans Devanagari", system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if(mode === 'stroke'){ ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.strokeText(ch, size / 2, size * 0.52); }
