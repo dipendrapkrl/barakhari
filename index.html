@@ -2154,7 +2154,7 @@ function wrEnd(x, y, cancel){
   document.addEventListener('pointercancel', e => up(e, true));
   // while dragging the page must not scroll under the finger
   document.addEventListener('touchmove', e => { if(g && g.active) e.preventDefault(); }, {passive:false});
-  document.addEventListener('contextmenu', e => { if(e.target.closest('#writeTab')) e.preventDefault(); });
+  
 })();
 $('#wrBack').addEventListener('click', () => { wr.pop(); wrSave(); wrRender(); });
 let wrClearAsk = 0;
