@@ -271,6 +271,10 @@
   nav .menu-item, nav button[data-tab] { flex:none; width:100%; text-align:left; padding:12px 16px; font-size:1.1rem; min-height:44px; border-radius:14px; }
   nav { flex-wrap:nowrap; height:100vh; height:100dvh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-bottom:28px; }   /* one column that scrolls when it is taller than the screen */
   .menu-h { flex:none; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--acc3); padding:12px 8px 2px; border-bottom:1px solid rgba(255,255,255,.12); margin-bottom:2px; }
+  .lvlBtn { display:inline-flex; align-items:center; gap:6px; padding-top:5px; padding-bottom:5px; }
+  .lvlBtn svg { width:46px; height:28px; flex:none; }
+  .lvlBtn.easy { border:2px solid #3fbf4a; }
+  .lvlBtn.hard { border:2px solid #e23b3b; }
   .menu-ver { font-size:.85rem; color:var(--muted); padding:6px 16px 2px; }
   .menu-row { display:flex; align-items:center; gap:10px; padding:4px 6px; }
   .menu-row label { font-size:1.1rem; }
@@ -386,7 +390,7 @@
         <button class="btn alt" id="wSay">🔊 सुन्नुहोस् · Hear it</button>
         <button class="btn alt soundBtn"></button>
         <button class="btn alt" id="wReset">↺ Reset</button>
-        <button class="btn alt" id="wBeginner"></button>
+        <button class="btn alt lvlBtn" id="wBeginner"></button>
         <button class="btn" id="wNext">Next →</button>
       </div>
     </div>
@@ -412,7 +416,7 @@
       </div>
       <div class="lq-stage"><div class="lq-letter" id="lqLetter">🔊</div></div>
       <div class="prompt" id="lqPrompt" style="font-size:2rem">सुनेर छान्नुहोस् · Listen and pick</div>
-      <div><button class="btn alt" id="lqSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button></div>
+      <div><button class="btn alt" id="lqSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button> <button class="btn alt lvlBtn" id="lqLevel"></button></div>
       <div class="prompt" id="lqArrow" style="font-size:2rem;min-height:2.6rem"></div>
       <div class="opts" id="lqOpts"></div>
       <div class="msg" id="lqMsg"></div>
@@ -428,7 +432,7 @@
     <div class="panel">
       <div class="hint">Listen to the sound, then pop the balloon with that letter.</div>
       <div class="prompt" id="bpPrompt">🔊</div>
-      <div><button class="btn alt" id="bpSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button> <button class="btn alt" id="bpBeginner"></button></div>
+      <div><button class="btn alt" id="bpSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button> <button class="btn alt lvlBtn" id="bpBeginner"></button></div>
       <div class="msg" id="bpMsg"></div>
       <div class="hint" id="bpScore">Score: 0</div>
     </div>
@@ -449,6 +453,7 @@
         <button class="btn alt" id="trSay">🔊 Hear</button> <button class="btn alt soundBtn"></button>
         <button class="btn alt" id="trClear">↺ Clear</button>
         <button class="btn alt" id="trShow">👀 Show me</button>
+        <button class="btn alt lvlBtn" id="trLevel"></button>
         <button class="btn" id="trCheck">✔ Check</button>
         <button class="btn alt" id="trNext">Next →</button>
       </div>
@@ -458,7 +463,7 @@
     <div class="panel">
       <div class="hint">Listen to the sound, then catch the falling letter that makes that sound.</div>
       <div class="prompt" id="ctPrompt">🔊</div>
-      <div><button class="btn alt" id="ctSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button></div>
+      <div><button class="btn alt" id="ctSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button> <button class="btn alt lvlBtn" id="ctLevel"></button></div>
       <div class="msg" id="ctMsg"></div>
       <div class="hint" id="ctScore">Score: 0</div>
     </div>
@@ -471,14 +476,14 @@
       <div class="ld-steps" id="ldSteps"></div>
       <div class="bank" id="ldChoices"></div>
       <div class="msg" id="ldMsg"></div>
-      <div><button class="btn alt" id="ldSay">🔊 Hear word</button> <button class="btn alt soundBtn"></button> <button class="btn" id="ldNext">Next →</button></div>
+      <div><button class="btn alt" id="ldSay">🔊 Hear word</button> <button class="btn alt soundBtn"></button> <button class="btn" id="ldNext">Next →</button> <button class="btn alt lvlBtn" id="ldLevel"></button></div>
     </div>
   </section>
   <section id="quiz">
     <div class="panel">
       <div class="hint">Listen to the sound, then pick the matching letter.</div>
       <div class="prompt" id="qPrompt"></div>
-      <div><button class="btn alt" id="qSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button></div>
+      <div><button class="btn alt" id="qSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="qLevel"></button></div>
       <div class="opts" id="qOpts"></div>
       <div class="msg" id="qMsg"></div>
       <div class="hint" id="qScore"></div>
@@ -1456,6 +1461,12 @@ let WORDS = [
   {w:'दुलही', r:'dulahii', en:'bride', em:'👰', s:['दु','ल','ही']},
   {w:'कपास', r:'kapaas', en:'cotton', em:'☁️', s:['क','पा','स']},
 ];
+// speedometer button for the Easy / Hard choice: green and red, with the needle on the level in use
+function gaugeSVG(easy){
+  const a = (easy ? 148 : 32) * Math.PI / 180, tx = 30 + 19 * Math.cos(a), ty = 28 - 19 * Math.sin(a);
+  return `<svg viewBox="0 0 60 34" aria-hidden="true"><path d="M7 28 A23 23 0 0 1 30 5" fill="none" stroke="#3fbf4a" stroke-width="8"/><path d="M30 5 A23 23 0 0 1 53 28" fill="none" stroke="#e23b3b" stroke-width="8"/><line x1="30" y1="28" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="30" cy="28" r="4" fill="#fff"/></svg><span>${easy ? 'Easy' : 'Hard'}</span>`;
+}
+function setLvl(btn, easy){ btn.classList.add('lvlBtn'); btn.classList.toggle('easy', easy); btn.classList.toggle('hard', !easy); btn.innerHTML = gaugeSVG(easy); btn.setAttribute('aria-label', easy ? 'Level: easy' : 'Level: hard'); }
 // letters that sound the same in Nepali: short and long i and u (इ ई, कि की, उ ऊ, कु कू), श ष स, ण न, ऋ रि.
 // Games that ask by sound never offer two of these together, so there is always one clear answer.
 const SAME_SOUND = {'ई':'इ','ऊ':'उ','ी':'ि','ू':'ु','श':'स','ष':'स','ण':'न','ऋ':'रि'};
@@ -1739,7 +1750,22 @@ document.querySelectorAll('.repeatBtn').forEach(b => b.addEventListener('click',
 }));
 let lqMode = 'vowel', lqCur = null, lqScore = 0, lqTotal = 0, lqLocked = false, lqTimer = null, lqRepeat = null;
 function lqStopRepeat(){ clearInterval(lqRepeat); lqRepeat = null; }
-function lqPool(){ return lqMode === 'vowel' ? VOWELS : lqMode === 'cons' ? CONS : [...VOWELS, ...CONS]; }
+let lqEasy = store.get('ne-lq-easy', true), lqForms = null;
+function lqPool(){
+  const base = lqMode === 'vowel' ? VOWELS : lqMode === 'cons' ? CONS : [...VOWELS, ...CONS];
+  if(lqEasy) return base;
+  // hard: consonants come with their vowel signs too, as on the barakhari chart
+  lqForms = lqForms || {};
+  return base.flatMap(c => {
+    if(!CONS.includes(c) || !c.ch) return [c];
+    return lqForms[c.ch] = lqForms[c.ch] || [c, ...CHART_VOWELS.filter(v => v.m > 0).map(v => ({ch: c.ch + MATRAS[v.m][0], r: ''}))];
+  });
+}
+setLvl($('#lqLevel'), lqEasy);
+$('#lqLevel').addEventListener('click', () => {
+  lqEasy = !lqEasy; store.set('ne-lq-easy', lqEasy); setLvl($('#lqLevel'), lqEasy);
+  lqStopRepeat(); clearTimeout(lqTimer); lqNext();
+});
 function lqScoreText(){ $('#lqScore').textContent = `Score: ${lqScore} / ${lqTotal}`; }
 function lqBurst(){
   const layer = $('#lqFx');
@@ -2251,12 +2277,13 @@ const BP_COLORS = ['#ff6b6b','#ffd166','#06d6a0','#4cc9f0','#b388ff','#ff9f1c'];
 // beginner: only the plain vowels and consonants. Off: any letter on the barakhari chart, with its vowel signs
 let bpBeginner = store.get('ne-bp-beginner', true);
 let bpAllForms = null;
-function bpPool(){
-  if(bpBeginner) return [...VOWELS, ...CONS].filter(c => c.ch);
+function bpPoolFor(easy){
+  if(easy) return [...VOWELS, ...CONS].filter(c => c.ch);
   if(!bpAllForms) bpAllForms = [...VOWELS.filter(c => c.ch), ...CONS.filter(c => c.ch).flatMap(c => CHART_VOWELS.filter(v => v.m > 0).map(v => ({ch: c.ch + MATRAS[v.m][0]}))), ...CONS.filter(c => c.ch)];
   return bpAllForms;
 }
-function setBpBeginnerBtn(){ const b = $('#bpBeginner'); b.textContent = (bpBeginner ? '🌱 Beginner: On' : '🌳 Beginner: Off'); b.classList.toggle('on', bpBeginner); }
+function bpPool(){ return bpPoolFor(bpBeginner); }
+function setBpBeginnerBtn(){ const b = $('#bpBeginner'); setLvl(b, bpBeginner); }
 setBpBeginnerBtn();
 $('#bpBeginner').addEventListener('click', () => {
   bpBeginner = !bpBeginner; store.set('ne-bp-beginner', bpBeginner); setBpBeginnerBtn();
@@ -2332,6 +2359,7 @@ const trGuide = $('#trGuide'), trInk = $('#trInk'), trDotsCv = $('#trDots');
 const STROKES = {"अ":[[[0.358,0.305],[0.388,0.28],[0.446,0.261],[0.475,0.263],[0.506,0.293],[0.521,0.325],[0.521,0.376],[0.433,0.413],[0.478,0.41],[0.53,0.441],[0.544,0.49],[0.524,0.552],[0.464,0.595],[0.398,0.581],[0.358,0.542],[0.293,0.421]],[[0.492,0.427],[0.668,0.441]],[[0.672,0.286],[0.665,0.59]],[[0.58,0.277],[0.763,0.282]]],"आ":[[[0.301,0.325],[0.309,0.302],[0.357,0.268],[0.407,0.266],[0.437,0.28],[0.435,0.357],[0.35,0.422],[0.399,0.387],[0.452,0.41],[0.468,0.462],[0.447,0.544],[0.378,0.576],[0.308,0.557],[0.221,0.417]],[[0.442,0.417],[0.522,0.422],[0.593,0.406]],[[0.577,0.289],[0.596,0.583]],[[0.736,0.279],[0.727,0.603]],[[0.518,0.268],[0.847,0.251]]],"इ":[[[0.584,0.28],[0.594,0.355],[0.524,0.349],[0.448,0.368],[0.409,0.391],[0.392,0.433],[0.401,0.475],[0.433,0.505],[0.54,0.481],[0.594,0.491],[0.607,0.523],[0.591,0.58],[0.565,0.614],[0.497,0.642],[0.428,0.641],[0.405,0.611],[0.426,0.573],[0.485,0.577],[0.516,0.618],[0.571,0.752],[0.592,0.77],[0.626,0.773]],[[0.376,0.298],[0.686,0.282]]],"ई":[[[0.603,0.27],[0.606,0.39],[0.522,0.364],[0.449,0.375],[0.417,0.406],[0.405,0.449],[0.409,0.482],[0.438,0.5],[0.595,0.485],[0.597,0.536],[0.575,0.605],[0.541,0.637],[0.469,0.655],[0.417,0.65],[0.391,0.617],[0.403,0.589],[0.433,0.584],[0.548,0.75],[0.578,0.777],[0.621,0.786]],[[0.627,0.111],[0.589,0.098],[0.556,0.108],[0.518,0.144],[0.497,0.186],[0.552,0.252],[0.618,0.256]],[[0.355,0.293],[0.711,0.272]]],"उ":[[[0.536,0.306],[0.571,0.295],[0.603,0.305],[0.624,0.333],[0.621,0.364],[0.564,0.409],[0.462,0.445],[0.53,0.435],[0.595,0.456],[0.627,0.55],[0.613,0.6],[0.553,0.622],[0.487,0.605],[0.375,0.457]],[[0.356,0.298],[0.684,0.283]]],"ऊ":[[[0.43,0.296],[0.463,0.284],[0.501,0.289],[0.547,0.348],[0.549,0.379],[0.524,0.407],[0.472,0.434],[0.415,0.446],[0.49,0.437],[0.539,0.461],[0.554,0.552],[0.537,0.606],[0.485,0.634],[0.413,0.606],[0.362,0.563],[0.298,0.462]],[[0.561,0.484],[0.587,0.451],[0.626,0.437],[0.661,0.45],[0.688,0.487],[0.678,0.611],[0.644,0.695]],[[0.317,0.321],[0.805,0.281]]],"ऋ":[[[0.52,0.269],[0.494,0.626]],[[0.304,0.401],[0.35,0.401],[0.507,0.459],[0.286,0.615]],[[0.527,0.47],[0.581,0.471],[0.642,0.45],[0.682,0.402],[0.672,0.375],[0.631,0.381],[0.619,0.424],[0.643,0.459],[0.723,0.511],[0.635,0.536],[0.599,0.582],[0.605,0.612],[0.681,0.658],[0.746,0.667],[0.785,0.657],[0.816,0.611]],[[0.268,0.283],[0.582,0.304],[0.79,0.281]]],"ए":[[[0.454,0.286],[0.419,0.361],[0.416,0.42],[0.429,0.457],[0.663,0.661]],[[0.621,0.294],[0.618,0.378],[0.595,0.437],[0.554,0.476],[0.509,0.493],[0.49,0.488]],[[0.385,0.276],[0.71,0.276]]],"ऐ":[[[0.43,0.278],[0.402,0.386],[0.416,0.447],[0.626,0.647]],[[0.615,0.278],[0.611,0.369],[0.587,0.432],[0.545,0.471],[0.478,0.492]],[[0.453,0.117],[0.519,0.106],[0.579,0.141],[0.601,0.173],[0.629,0.282]],[[0.352,0.274],[0.737,0.274]]],"ओ":[[[0.282,0.314],[0.308,0.282],[0.346,0.263],[0.388,0.264],[0.418,0.285],[0.436,0.339],[0.433,0.376],[0.336,0.432],[0.396,0.428],[0.452,0.453],[0.471,0.496],[0.468,0.558],[0.416,0.589],[0.336,0.578],[0.218,0.517],[0.197,0.466],[0.224,0.469]],[[0.428,0.454],[0.629,0.422]],[[0.59,0.269],[0.57,0.548],[0.574,0.593],[0.587,0.605]],[[0.753,0.29],[0.766,0.387],[0.763,0.554]],[[0.591,0.122],[0.65,0.122],[0.703,0.162],[0.737,0.239],[0.743,0.309]],[[0.54,0.275],[0.743,0.272],[0.857,0.257]]],"औ":[[[0.29,0.324],[0.32,0.296],[0.368,0.276],[0.392,0.277],[0.42,0.298],[0.442,0.333],[0.443,0.371],[0.363,0.425],[0.399,0.415],[0.438,0.434],[0.474,0.476],[0.479,0.532],[0.461,0.561],[0.428,0.58],[0.362,0.574],[0.231,0.522],[0.218,0.497],[0.241,0.485]],[[0.457,0.442],[0.636,0.397]],[[0.588,0.275],[0.601,0.367],[0.591,0.569],[0.601,0.595]],[[0.745,0.288],[0.767,0.486]],[[0.583,0.21],[0.62,0.196],[0.672,0.205],[0.712,0.228],[0.724,0.259]],[[0.594,0.1],[0.638,0.107],[0.697,0.146],[0.732,0.22],[0.736,0.269]],[[0.535,0.272],[0.882,0.25]]],"अं":[[[0.373,0.305],[0.399,0.285],[0.455,0.273],[0.493,0.279],[0.538,0.307],[0.546,0.328],[0.537,0.343],[0.435,0.427],[0.486,0.418],[0.528,0.435],[0.551,0.47],[0.547,0.519],[0.496,0.573],[0.455,0.584],[0.417,0.578],[0.306,0.499],[0.288,0.455],[0.317,0.453]],[[0.534,0.447],[0.697,0.423]],[[0.668,0.293],[0.666,0.563]],[[0.674,0.136],[0.638,0.173],[0.67,0.157]],[[0.597,0.287],[0.782,0.27]]],"अः":[[[0.316,0.324],[0.424,0.273],[0.462,0.298],[0.486,0.347],[0.479,0.37],[0.369,0.4],[0.427,0.415],[0.468,0.449],[0.493,0.515],[0.482,0.566],[0.456,0.582],[0.412,0.581],[0.313,0.537],[0.228,0.424]],[[0.462,0.438],[0.588,0.434],[0.642,0.419]],[[0.606,0.298],[0.635,0.58]],[[0.745,0.401],[0.711,0.421]],[[0.74,0.538],[0.737,0.562]],[[0.541,0.295],[0.784,0.267]]],"क":[[[0.534,0.293],[0.537,0.496],[0.552,0.639]],[[0.486,0.411],[0.431,0.36],[0.405,0.356],[0.375,0.371],[0.345,0.405],[0.324,0.455],[0.323,0.497],[0.341,0.533],[0.396,0.565],[0.443,0.556],[0.487,0.52],[0.553,0.414],[0.652,0.389],[0.69,0.425],[0.694,0.515],[0.675,0.562],[0.636,0.596]],[[0.3,0.28],[0.589,0.278],[0.73,0.257]]],"ख":[[[0.427,0.316],[0.436,0.384],[0.424,0.43],[0.369,0.46],[0.3,0.44],[0.375,0.528],[0.474,0.602],[0.533,0.616],[0.679,0.608],[0.711,0.582],[0.708,0.547]],[[0.704,0.286],[0.698,0.581],[0.686,0.644]],[[0.678,0.39],[0.634,0.353],[0.571,0.347],[0.499,0.385],[0.49,0.426],[0.514,0.47],[0.581,0.523],[0.702,0.5]],[[0.258,0.307],[0.787,0.284]]],"ग":[[[0.446,0.293],[0.437,0.349],[0.442,0.518],[0.428,0.53],[0.399,0.513],[0.379,0.478],[0.376,0.44]],[[0.628,0.301],[0.606,0.596]],[[0.327,0.294],[0.721,0.284]]],"घ":[[[0.511,0.297],[0.475,0.28],[0.425,0.282],[0.377,0.304],[0.336,0.341],[0.34,0.372],[0.378,0.391],[0.492,0.39],[0.4,0.444],[0.376,0.483],[0.38,0.516],[0.416,0.551],[0.458,0.562],[0.557,0.544],[0.625,0.515]],[[0.605,0.287],[0.619,0.352],[0.621,0.655]],[[0.299,0.302],[0.731,0.264]]],"ङ":[[[0.572,0.274],[0.581,0.357],[0.438,0.387],[0.396,0.417],[0.374,0.456],[0.407,0.482],[0.513,0.485],[0.562,0.5],[0.591,0.538],[0.575,0.577],[0.53,0.609],[0.427,0.622],[0.368,0.584],[0.335,0.532]],[[0.671,0.435],[0.661,0.454]],[[0.33,0.294],[0.75,0.274]]],"च":[[[0.338,0.381],[0.405,0.388],[0.547,0.371],[0.433,0.438],[0.388,0.484],[0.405,0.512],[0.517,0.548],[0.546,0.545],[0.577,0.522],[0.607,0.487],[0.623,0.443]],[[0.632,0.29],[0.626,0.661]],[[0.304,0.291],[0.455,0.302],[0.748,0.282]]],"छ":[[[0.476,0.36],[0.431,0.358],[0.382,0.376],[0.337,0.438],[0.329,0.476],[0.342,0.488],[0.472,0.459],[0.369,0.53],[0.36,0.562],[0.382,0.597],[0.43,0.613],[0.552,0.624],[0.594,0.607],[0.64,0.565],[0.67,0.51],[0.662,0.468],[0.6,0.379],[0.554,0.368],[0.524,0.414],[0.548,0.459],[0.617,0.5],[0.694,0.504]],[[0.599,0.29],[0.601,0.393]],[[0.278,0.293],[0.705,0.277]]],"ज":[[[0.663,0.289],[0.659,0.628]],[[0.668,0.414],[0.495,0.381],[0.528,0.432],[0.545,0.489],[0.534,0.538],[0.506,0.555],[0.406,0.514],[0.336,0.469],[0.296,0.422],[0.293,0.385]],[[0.28,0.282],[0.815,0.263]]],"झ":[[[0.316,0.372],[0.292,0.348],[0.286,0.313],[0.3,0.285],[0.335,0.263],[0.375,0.266],[0.435,0.341],[0.462,0.404],[0.468,0.476],[0.449,0.509],[0.41,0.519],[0.387,0.503],[0.378,0.474],[0.383,0.449],[0.405,0.433],[0.449,0.43],[0.578,0.456],[0.614,0.433]],[[0.585,0.275],[0.598,0.38],[0.578,0.635]],[[0.642,0.436],[0.68,0.417],[0.71,0.42],[0.734,0.453],[0.747,0.503],[0.716,0.587],[0.645,0.657]],[[0.516,0.294],[0.86,0.264]]],"ञ":[[[0.409,0.401],[0.493,0.389],[0.519,0.399],[0.54,0.428],[0.541,0.512],[0.515,0.552],[0.482,0.568],[0.442,0.566],[0.384,0.539],[0.276,0.434]],[[0.572,0.476],[0.657,0.443]],[[0.678,0.272],[0.651,0.445],[0.646,0.589]],[[0.294,0.276],[0.405,0.29],[0.677,0.283],[0.763,0.267]]],"ट":[[[0.573,0.273],[0.579,0.398],[0.502,0.383],[0.441,0.42],[0.405,0.5],[0.407,0.586],[0.451,0.615],[0.547,0.624],[0.645,0.604],[0.724,0.569]],[[0.353,0.29],[0.536,0.29],[0.708,0.275]]],"ठ":[[[0.53,0.29],[0.542,0.405]],[[0.527,0.404],[0.482,0.394],[0.429,0.41],[0.396,0.439],[0.365,0.498],[0.376,0.544],[0.408,0.586],[0.461,0.633],[0.501,0.647],[0.54,0.642],[0.598,0.612],[0.629,0.563],[0.637,0.523],[0.588,0.437],[0.513,0.393],[0.47,0.399]],[[0.363,0.296],[0.419,0.282],[0.648,0.279]]],"ड":[[[0.587,0.289],[0.59,0.382],[0.54,0.361],[0.474,0.373],[0.434,0.418],[0.427,0.475],[0.453,0.5],[0.544,0.479],[0.618,0.494],[0.643,0.527],[0.635,0.6],[0.587,0.628],[0.504,0.624],[0.459,0.61],[0.37,0.551]],[[0.348,0.271],[0.684,0.262]]],"ढ":[[[0.577,0.293],[0.583,0.365],[0.517,0.359],[0.43,0.395],[0.395,0.436],[0.379,0.5],[0.39,0.554],[0.422,0.595],[0.482,0.624],[0.535,0.632],[0.587,0.606],[0.648,0.536],[0.643,0.492],[0.606,0.457],[0.569,0.451],[0.536,0.461],[0.497,0.517],[0.526,0.589],[0.587,0.607]],[[0.343,0.263],[0.496,0.267],[0.684,0.251]]],"ण":[[[0.372,0.299],[0.34,0.36],[0.342,0.426],[0.395,0.501],[0.422,0.521],[0.447,0.522],[0.498,0.497],[0.528,0.46],[0.536,0.382],[0.525,0.282]],[[0.684,0.291],[0.66,0.347],[0.642,0.618]],[[0.307,0.276],[0.759,0.254]]],"त":[[[0.594,0.294],[0.58,0.637]],[[0.589,0.437],[0.546,0.409],[0.497,0.404],[0.408,0.438],[0.376,0.47],[0.371,0.502],[0.393,0.572],[0.453,0.644],[0.482,0.659]],[[0.341,0.29],[0.683,0.269]]],"थ":[[[0.394,0.365],[0.361,0.324],[0.38,0.289],[0.411,0.269],[0.478,0.27],[0.498,0.286],[0.509,0.321],[0.501,0.376],[0.476,0.414],[0.437,0.432],[0.383,0.434],[0.366,0.453],[0.368,0.497],[0.411,0.532],[0.461,0.546],[0.523,0.538],[0.575,0.512],[0.611,0.476]],[[0.638,0.28],[0.624,0.36],[0.625,0.635]],[[0.524,0.296],[0.77,0.273]]],"द":[[[0.572,0.272],[0.576,0.379]],[[0.575,0.387],[0.503,0.361],[0.449,0.373],[0.388,0.425],[0.375,0.49],[0.433,0.575],[0.496,0.608],[0.541,0.598],[0.577,0.57],[0.61,0.521],[0.603,0.491],[0.571,0.485],[0.548,0.527],[0.629,0.692]],[[0.36,0.278],[0.5,0.278],[0.684,0.25]]],"ध":[[[0.473,0.344],[0.504,0.285],[0.466,0.249],[0.409,0.261],[0.362,0.312],[0.362,0.362],[0.385,0.395],[0.437,0.419],[0.497,0.418],[0.427,0.436],[0.401,0.458],[0.389,0.494],[0.409,0.534],[0.465,0.559],[0.524,0.56],[0.58,0.547],[0.643,0.504]],[[0.617,0.295],[0.603,0.631]],[[0.533,0.275],[0.747,0.278]]],"न":[[[0.591,0.278],[0.577,0.615]],[[0.617,0.433],[0.507,0.418],[0.403,0.438],[0.372,0.461],[0.363,0.489],[0.366,0.515],[0.398,0.526],[0.419,0.51],[0.42,0.487],[0.381,0.468],[0.351,0.478]],[[0.349,0.295],[0.411,0.278],[0.681,0.284]]],"प":[[[0.412,0.304],[0.387,0.349],[0.382,0.401],[0.398,0.462],[0.427,0.503],[0.464,0.527],[0.506,0.532],[0.595,0.489]],[[0.589,0.295],[0.593,0.629]],[[0.358,0.28],[0.736,0.269]]],"फ":[[[0.364,0.293],[0.33,0.338],[0.324,0.405],[0.35,0.462],[0.401,0.503],[0.436,0.496],[0.532,0.426],[0.592,0.405],[0.646,0.406],[0.69,0.436],[0.708,0.481],[0.7,0.536],[0.603,0.64]],[[0.54,0.273],[0.528,0.625]],[[0.233,0.274],[0.737,0.249]]],"ब":[[[0.615,0.267],[0.578,0.618]],[[0.539,0.375],[0.439,0.379],[0.374,0.425],[0.36,0.478],[0.37,0.511],[0.403,0.549],[0.448,0.569],[0.516,0.566],[0.663,0.486]],[[0.455,0.396],[0.526,0.47],[0.587,0.625]],[[0.31,0.286],[0.54,0.279],[0.71,0.258]]],"भ":[[[0.399,0.379],[0.356,0.305],[0.386,0.265],[0.408,0.262],[0.449,0.305],[0.496,0.418],[0.498,0.469],[0.484,0.51],[0.463,0.535],[0.433,0.541],[0.409,0.519],[0.4,0.479],[0.417,0.446],[0.453,0.418],[0.489,0.418],[0.63,0.46]],[[0.634,0.265],[0.623,0.617]],[[0.521,0.289],[0.762,0.278]]],"म":[[[0.419,0.284],[0.442,0.326],[0.451,0.435],[0.431,0.532],[0.409,0.544],[0.391,0.537],[0.361,0.478],[0.385,0.443],[0.555,0.454],[0.612,0.445]],[[0.594,0.276],[0.607,0.379],[0.585,0.599]],[[0.339,0.279],[0.527,0.293],[0.743,0.264]]],"य":[[[0.432,0.282],[0.464,0.309],[0.465,0.362],[0.452,0.384],[0.366,0.438],[0.357,0.469],[0.364,0.499],[0.42,0.528],[0.474,0.537],[0.516,0.527],[0.568,0.492]],[[0.607,0.297],[0.586,0.562],[0.603,0.647]],[[0.317,0.289],[0.518,0.283],[0.709,0.258]]],"र":[[[0.546,0.264],[0.571,0.348],[0.547,0.432],[0.515,0.467],[0.46,0.491],[0.427,0.481],[0.409,0.454],[0.418,0.418],[0.453,0.414],[0.542,0.566],[0.589,0.601]],[[0.379,0.271],[0.711,0.256]]],"ल":[[[0.636,0.252],[0.627,0.608]],[[0.634,0.394],[0.595,0.371],[0.54,0.387],[0.498,0.451],[0.49,0.507],[0.499,0.442],[0.477,0.388],[0.427,0.389],[0.373,0.439],[0.358,0.487],[0.378,0.546],[0.474,0.622]],[[0.307,0.27],[0.717,0.254]]],"व":[[[0.609,0.28],[0.595,0.333],[0.581,0.615]],[[0.562,0.388],[0.5,0.359],[0.449,0.37],[0.397,0.431],[0.388,0.507],[0.419,0.555],[0.477,0.568],[0.526,0.559],[0.59,0.519]],[[0.327,0.286],[0.426,0.288],[0.737,0.261]]],"श":[[[0.43,0.407],[0.395,0.382],[0.368,0.332],[0.367,0.301],[0.389,0.267],[0.431,0.249],[0.492,0.273],[0.518,0.344],[0.519,0.419],[0.495,0.473],[0.437,0.519],[0.38,0.526],[0.342,0.496],[0.342,0.466],[0.359,0.452],[0.407,0.469],[0.482,0.623],[0.511,0.657]],[[0.634,0.282],[0.654,0.382],[0.638,0.572],[0.647,0.608]],[[0.496,0.3],[0.796,0.281]]],"ष":[[[0.413,0.299],[0.383,0.395],[0.407,0.476],[0.477,0.529],[0.543,0.531],[0.591,0.512]],[[0.609,0.275],[0.599,0.661]],[[0.44,0.319],[0.597,0.488],[0.622,0.555]],[[0.289,0.265],[0.504,0.28],[0.746,0.272]]],"स":[[[0.443,0.293],[0.464,0.352],[0.441,0.429],[0.363,0.488],[0.342,0.482],[0.327,0.443],[0.338,0.414],[0.371,0.42],[0.441,0.621],[0.469,0.647],[0.524,0.666]],[[0.412,0.435],[0.546,0.458],[0.618,0.457]],[[0.642,0.27],[0.635,0.662]],[[0.343,0.286],[0.558,0.288],[0.804,0.261]]],"ह":[[[0.6,0.278],[0.588,0.366]],[[0.587,0.391],[0.542,0.364],[0.48,0.371],[0.425,0.413],[0.405,0.466],[0.427,0.492],[0.528,0.465],[0.585,0.484],[0.614,0.544],[0.597,0.597]],[[0.522,0.485],[0.474,0.478],[0.438,0.493],[0.406,0.527],[0.388,0.577],[0.405,0.622],[0.456,0.658],[0.515,0.678]],[[0.332,0.268],[0.694,0.247]]],"क्ष":[[[0.648,0.4],[0.512,0.428],[0.442,0.418],[0.385,0.392],[0.358,0.356],[0.364,0.325],[0.389,0.292],[0.448,0.258],[0.479,0.263],[0.509,0.299],[0.498,0.371],[0.467,0.41],[0.367,0.45],[0.328,0.501],[0.332,0.547],[0.35,0.57],[0.423,0.605],[0.504,0.588],[0.517,0.568],[0.504,0.542],[0.483,0.529],[0.466,0.539],[0.472,0.592],[0.547,0.702],[0.599,0.739]],[[0.658,0.275],[0.637,0.622]],[[0.534,0.249],[0.789,0.252]]],"त्र":[[[0.607,0.27],[0.606,0.407],[0.578,0.612]],[[0.38,0.371],[0.491,0.411],[0.604,0.474],[0.484,0.534],[0.362,0.613]],[[0.364,0.292],[0.666,0.27]]],"ज्ञ":[[[0.638,0.257],[0.609,0.379],[0.607,0.601]],[[0.621,0.406],[0.381,0.384],[0.423,0.397],[0.476,0.445],[0.49,0.485],[0.483,0.538],[0.448,0.581],[0.383,0.597],[0.342,0.579],[0.326,0.541],[0.347,0.518],[0.375,0.526],[0.482,0.675],[0.553,0.737]],[[0.35,0.28],[0.512,0.286],[0.787,0.254]]]};
 let trDots = [], trReached = [];
 // stroke-order mode: the child follows each stroke's dots in order, in the right direction
+let trEasy = store.get('ne-tr-easy', true);       // easy: dots to follow; hard: only the numbered starts, then a green dot where you have been
 let trStrokeMode = false, trSD = [], trSi = 0, trDi = 0, trNeedLift = false, trWarnAt = 0, trPlayId = 0, trPlaying = false;
 function trResample(st){
   const step = 0.05, out = [st[0]]; let need = step;
@@ -2432,6 +2460,8 @@ function trMakeDots(ch){
   pts.forEach(q => { if(far(q, 15)) out.push(q); });
   return out.map(q => [q[0] / N, q[1] / N]);
 }
+setLvl($('#trLevel'), trEasy);
+$('#trLevel').addEventListener('click', () => { trEasy = !trEasy; store.set('ne-tr-easy', trEasy); setLvl($('#trLevel'), trEasy); trDrawDots(); });
 function trDrawDots(){
   const w = trDotsCv.width, g = trDotsCv.getContext('2d');
   g.clearRect(0, 0, w, w);
@@ -2442,6 +2472,7 @@ function trDrawDots(){
       const done = si < trSi, cur = si === trSi;
       if(done || cur) dots.forEach((q, i) => {
         const reached = done || i < trDi, next = cur && i === trDi;
+        if(!trEasy && !reached) return;
         dot(q, next ? 0.03 : 0.018, reached ? '#2e9d4f' : next ? '#ff7a4d' : '#ffb627', reached ? '#1b6b34' : '#b87d00');
       });
       // numbers at the start of strokes still to be drawn
@@ -2451,7 +2482,7 @@ function trDrawDots(){
         g.fillText(String(si + 1), dots[0][0] * w, dots[0][1] * w + 1);
       }
     });
-    $('#trProg').textContent = trSi >= n ? 'Done!' : `Stroke ${trSi + 1} of ${n}: follow the dots from the number`;
+    $('#trProg').textContent = trSi >= n ? 'Done!' : `Stroke ${trSi + 1} of ${n}: ${trEasy ? 'follow the dots from the number' : 'trace the letter from the number'}`;
     return;
   }
   trDots.forEach((q, i) => dot(q, 0.026, trReached[i] ? '#2e9d4f' : '#ffb627', trReached[i] ? '#1b6b34' : '#b87d00'));
@@ -2653,12 +2684,19 @@ function ctStartSound(){
   say(ctTarget.ch);
   if(repeatOn) ctRepeat = setInterval(() => say(ctTarget.ch), 4000);
 }
-function ctNewTarget(){ ctTarget = rand(bpPool()); ctLocked = false; $('#ctMsg').textContent = ''; ctStartSound(); }
+let ctEasy = store.get('ne-ct-easy', true);
+const ctPool = () => bpPoolFor(ctEasy);
+function ctNewTarget(){ ctTarget = rand(ctPool()); ctLocked = false; $('#ctMsg').textContent = ''; ctStartSound(); }
+setLvl($('#ctLevel'), ctEasy);
+$('#ctLevel').addEventListener('click', () => {
+  ctEasy = !ctEasy; store.set('ne-ct-easy', ctEasy); setLvl($('#ctLevel'), ctEasy);
+  ctStopRepeat(); document.querySelectorAll('#ctStage .fall').forEach(n => n.remove()); ctNewTarget();
+});
 function ctDrop(){
   const stage = $('#ctStage');
   // the target falls about one time in three, so there is always something to catch
-  let c = Math.random() < 0.33 ? ctTarget : rand(bpPool());
-  for(let k = 0; k < 20 && c !== ctTarget && sameSound(c.ch, ctTarget.ch); k++) c = rand(bpPool());   // nothing that sounds like the target except the target
+  let c = Math.random() < 0.33 ? ctTarget : rand(ctPool());
+  for(let k = 0; k < 20 && c !== ctTarget && sameSound(c.ch, ctTarget.ch); k++) c = rand(ctPool());   // nothing that sounds like the target except the target
   const b = document.createElement('button');
   b.className = 'fall';
   b.textContent = c.ch;
@@ -2701,8 +2739,11 @@ $('#ctSay').addEventListener('click', () => { if(ctTarget && !ctLocked) ctStartS
 // ---------- word ladder: each rung is one piece of the word; climb by picking the next piece ----------
 let ldWord = null, ldStep = 0;
 function ldPieces(){ return [...new Set(WORDS.flatMap(w => w.s))]; }
+let ldEasy = store.get('ne-ld-easy', false);      // easy: words of 2 or 3 pieces, 4 choices; hard: up to 4 pieces, 6 choices
+setLvl($('#ldLevel'), ldEasy);
+$('#ldLevel').addEventListener('click', () => { ldEasy = !ldEasy; store.set('ne-ld-easy', ldEasy); setLvl($('#ldLevel'), ldEasy); ldNew(); });
 function ldNew(){
-  ldWord = rand(WORDS.filter(w => w.s && w.s.length >= 2));
+  ldWord = rand(WORDS.filter(w => w.s && w.s.length >= 2 && (!ldEasy || w.s.length <= 3)));
   ldStep = 0;
   $('#ldEmoji').textContent = ldWord.em;
   $('#ldMsg').textContent = '';
@@ -2718,7 +2759,7 @@ function ldRender(){
     return `<div class="rung ${cls}">${i < ldStep ? p : '?'}</div>`;
   }).reverse().join('');
   const correct = ldWord.s[ldStep];
-  const others = distinctPick(ldPieces().filter(p => p !== correct), [correct], 5);
+  const others = distinctPick(ldPieces().filter(p => p !== correct), [correct], ldEasy ? 3 : 5);
   $('#ldChoices').innerHTML = shuffle([correct, ...others]).map(p => `<button class="tile" data-v="${p}">${p}</button>`).join('');
   $('#ldChoices').querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => ldPick(t)));
 }
@@ -2873,7 +2914,7 @@ function checkWord(){
   }
 }
 $('#wSay').addEventListener('click', ()=>sayParts(WORDS[wi].s, 100, highlightSlot));
-function setBeginnerBtn(){ const b = $('#wBeginner'); b.textContent = (beginner ? '🌱 Beginner: On' : '🌳 Beginner: Off'); b.classList.toggle('on', beginner); }
+function setBeginnerBtn(){ const b = $('#wBeginner'); setLvl(b, beginner); }
 setBeginnerBtn();
 $('#wBeginner').addEventListener('click', () => {
   beginner = !beginner; store.set('ne-beginner', beginner); setBeginnerBtn();
@@ -2920,13 +2961,16 @@ window.addEventListener('pagehide', whenHidden);
 
 // ---------- quiz ----------
 let quizCur = null, qScore = 0, qTotal = 0, qLocked = false;
+let qEasy = store.get('ne-q-easy', true);          // easy: 3 choices; hard: 6
+setLvl($('#qLevel'), qEasy);
+$('#qLevel').addEventListener('click', () => { qEasy = !qEasy; store.set('ne-q-easy', qEasy); setLvl($('#qLevel'), qEasy); newQ(); });
 function newQ(){
   qLocked = false;
   const c = rand(CONS), m = rand(MATRAS);
   const correct = c.ch + m[0];
   const opts = new Set([correct]);
   let guard = 0;
-  while(opts.size < 4 && guard++ < 200){
+  while(opts.size < (qEasy ? 3 : 6) && guard++ < 400){
     const c2 = rand(CONS), m2 = rand(MATRAS), f = c2.ch + m2[0];
     if([...opts].every(o => !sameSound(o, f))) opts.add(f);
   }

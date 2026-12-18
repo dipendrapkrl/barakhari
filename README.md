@@ -79,3 +79,6 @@ Run it again after adding words: existing clips are kept. Words the voice gets w
 
 - The device voice is only a fallback now; its quality depends on the device.
 - The page has no sign-in. Progress (stars) is saved only on the device.
+
+## Easy and Hard
+Build Words, Balloon Pop, Catch the Letter, Letter Quiz, Word Ladder, Quiz and Trace Letters each have a speedometer button (green Easy, red Hard) next to Hear. Each page remembers its own level on the device.
