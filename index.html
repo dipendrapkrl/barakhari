@@ -315,6 +315,7 @@
   <div class="menu-row"><label for="soundSel">🔊 Sound</label>
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="ai-female">Hemkala (girl)</option><option value="ai-male">Sagar (boy)</option><option value="author">Author voice</option></select>
   </div>
+  <button id="boostBtn" class="menu-item"></button>
   <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
   <div class="menu-ver" id="buildInfo"></div>
 </nav>
@@ -1604,8 +1605,27 @@ function stopAllSound(){
   liveAudio.forEach(a => { try{ a.pause(); }catch(e){} });
   liveAudio.clear();
 }
+// boost: recorded voices can be made louder than the normal maximum (for a child holding the phone to the ear).
+// Off / Loud / Max. A limiter keeps the loud level from crackling. The device (text-to-speech) voice cannot be boosted.
+const BOOST = [['Off', 1], ['Loud', 2.5], ['Max', 4]];
+let boostLevel = store.get('ne-boost', 0), boostCtx = null, boostGain = null;
+function boostChain(){
+  if(!boostCtx){
+    const C = window.AudioContext || window.webkitAudioContext; if(!C) return null;
+    boostCtx = new C(); boostGain = boostCtx.createGain();
+    const lim = boostCtx.createDynamicsCompressor();
+    lim.threshold.value = -12; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
+    boostGain.connect(lim); lim.connect(boostCtx.destination);
+  }
+  boostGain.gain.value = BOOST[boostLevel][1];
+  if(boostCtx.state === 'suspended') boostCtx.resume();
+  return boostGain;
+}
 function makeAudio(src){
   const a = new Audio(src);
+  if(boostLevel > 0 && location.protocol !== 'file:'){
+    try{ const g = boostChain(); if(g) boostCtx.createMediaElementSource(a).connect(g); }catch(e){}
+  }
   liveAudio.add(a);
   a.addEventListener('ended', () => liveAudio.delete(a));
   return a;
@@ -1995,6 +2015,14 @@ setSoundBtns();
 
 // no copying: block the long-press / right-click menu, selection and text dragging everywhere on the page
 ['contextmenu','selectstart','dragstart','copy','cut'].forEach(t => document.addEventListener(t, e => { if(!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault(); }));
+
+function setBoostBtn(){ const b = $('#boostBtn'); b.textContent = '📢 Boost sound: ' + BOOST[boostLevel][0]; b.classList.toggle('on', boostLevel > 0); }
+setBoostBtn();
+$('#boostBtn').addEventListener('click', () => {
+  boostLevel = (boostLevel + 1) % BOOST.length; store.set('ne-boost', boostLevel); setBoostBtn();
+  if(boostGain) boostGain.gain.value = BOOST[boostLevel][1];
+  say('अ');          // play a sound so the new level can be heard
+});
 
 // ---------- tabs ----------
 // the header shows the name of the tab that is open
