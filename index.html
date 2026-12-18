@@ -75,6 +75,12 @@
   @keyframes wrPop { from { transform:scale(.5); } to { transform:scale(1); } }
   .wr-ghost { position:fixed; z-index:100; pointer-events:none; font-size:3rem; padding:4px 14px; background:#fff; color:#1b1530; border-radius:14px; box-shadow:0 6px 18px rgba(0,0,0,.5); transform:translate(-50%,-130%); }
   .wr-ghost.del { background:#ffd6d6; }
+  .wr-h { margin:18px 0 8px; color:var(--acc3); }
+  .wr-item { display:flex; align-items:center; gap:8px; background:var(--card); border-radius:12px; padding:8px 10px; margin-bottom:8px; }
+  .wr-item .tx { flex:1; font-size:1.7rem; line-height:1.3; word-break:break-word; cursor:pointer; }
+  .wr-item button { flex:none; min-width:44px; min-height:44px; border-radius:10px; border:none; background:#322a48; color:var(--ink); font:inherit; font-size:1.1rem; cursor:pointer; }
+  .wr-item button.ask { background:var(--bad,#e63946); color:#fff; }
+  .wr-empty { color:var(--muted); font-size:.95rem; }
   .wr-bar { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
   .chart-wrap { overflow:auto; max-height:72vh; border-radius:14px; background:var(--card); box-shadow:0 3px 0 #0b0812; }
   table.chart { border-collapse:separate; border-spacing:0; width:100%; min-width:900px; color:var(--ink); }
@@ -327,8 +333,11 @@
       <button class="btn alt" id="wrSay">🔊 Read</button>
       <button class="btn alt" id="wrBack">⌫ Back</button>
       <button class="btn alt" id="wrClear">🗑 Clear</button>
+      <button class="btn" id="wrSave">💾 Save</button>
     </div>
     <p class="hint">Drag a letter inside the box to move it. Drag it out of the box to remove it.</p>
+    <h3 class="wr-h">💾 Saved · सुरक्षित</h3>
+    <div id="wrSaved"></div>
   </section>
 
   <section id="words" class="turn-left">
@@ -2113,12 +2122,39 @@ $('#wrClear').addEventListener('click', e => {
   if(Date.now() - wrClearAsk > 2500){ wrClearAsk = Date.now(); e.target.textContent = '🗑 Sure?'; setTimeout(() => e.target.textContent = '🗑 Clear', 2500); return; }
   wr = []; wrSave(); wrRender(); e.target.textContent = '🗑 Clear'; wrClearAsk = 0;
 });
-$('#wrSay').addEventListener('click', () => {
-  if(!wr.some(t => t.trim() && !'।,!?'.includes(t))) return;
-  sayParts(wr, 0, k => {
-    wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === k && n.dataset.ch.trim() !== '' && !'।,!?'.includes(n.dataset.ch)));
-  }, 1.1, 0.26);
+function wrRead(tokens, onStep){
+  if(!tokens.some(t => t.trim() && !'।,!?'.includes(t))) return;
+  sayParts(tokens, 0, onStep, 1.1, 0.26);
+}
+$('#wrSay').addEventListener('click', () => wrRead(wr, k => {
+  wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === k && n.dataset.ch.trim() !== '' && !'।,!?'.includes(n.dataset.ch)));
+}));
+// saved sentences
+let wrSaved = store.get('ne-write-saved', []);          // newest first: {id, t:[tokens]}
+function wrRenderSaved(){
+  const box = $('#wrSaved');
+  if(!wrSaved.length){ box.innerHTML = '<p class="wr-empty">Nothing saved yet. Write something and press Save.</p>'; return; }
+  box.innerHTML = wrSaved.map(x => `<div class="wr-item" data-id="${x.id}"><div class="tx" data-act="load">${x.t.join('')}</div><button data-act="say" title="Read">🔊</button><button data-act="del" title="Delete">🗑</button></div>`).join('');
+}
+$('#wrSave').addEventListener('click', e => {
+  const text = wr.join('').trim(); if(!text) return;
+  const key = JSON.stringify(wr);
+  wrSaved = wrSaved.filter(x => JSON.stringify(x.t) !== key);      // no duplicates; moves it to the top
+  wrSaved.unshift({id: Date.now(), t: wr.slice()});
+  store.set('ne-write-saved', wrSaved); wrRenderSaved();
+  const b = e.currentTarget; b.textContent = '✓ Saved'; setTimeout(() => b.textContent = '💾 Save', 1200);
 });
+$('#wrSaved').addEventListener('click', e => {
+  const act = e.target.closest('[data-act]'); if(!act) return;
+  const item = act.closest('.wr-item'); const x = wrSaved.find(v => v.id === +item.dataset.id); if(!x) return;
+  if(act.dataset.act === 'say') wrRead(x.t);
+  else if(act.dataset.act === 'load'){ wr = x.t.slice(); wrSave(); wrRender(); $('#wrArea').scrollIntoView({block:'nearest', behavior:'smooth'}); }
+  else if(act.dataset.act === 'del'){
+    if(!act.classList.contains('ask')){ act.classList.add('ask'); act.textContent = 'Sure?'; setTimeout(() => { act.classList.remove('ask'); act.textContent = '🗑'; }, 2500); return; }
+    wrSaved = wrSaved.filter(v => v.id !== x.id); store.set('ne-write-saved', wrSaved); wrRenderSaved();
+  }
+});
+wrRenderSaved();
 wrRender();
 window.addEventListener('resize', wrColW);
 
