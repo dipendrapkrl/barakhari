@@ -54,6 +54,28 @@
   .tr-stage canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
+  /* free writing */
+  .chart-wrap.wr-chart { max-height:32vh; }
+  table.chart.wr { min-width:0; table-layout:fixed; }
+  table.chart.wr th.ch { min-width:0; font-size:1.5rem; }
+  table.chart.wr td button { font-size:1.5rem; }
+  #writeTab [data-ch] { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .wr-syms { display:flex; gap:8px; justify-content:center; margin:10px 0 8px; flex-wrap:wrap; }
+  .wr-sym { min-width:58px; height:52px; padding:0 12px; border-radius:12px; background:#322a48; color:var(--acc3); border:2px solid rgba(255,255,255,.15); font:inherit; font-size:1.8rem; display:flex; align-items:center; justify-content:center; cursor:grab; }
+  .wr-sym.space { font-size:1rem; color:var(--muted); min-width:96px; }
+  .wr-area { display:flex; flex-wrap:wrap; align-items:flex-end; align-content:flex-start; gap:2px; min-height:120px; max-height:28vh; overflow-y:auto; padding:12px; border-radius:16px; background:#fffaf0; color:#1b1530; box-shadow:0 3px 0 #0b0812 inset; border:3px dashed #cdbfa5; }
+  .wr-area.over { border-color:var(--acc); background:#fff3dc; }
+  .wr-t { font-size:2.6rem; line-height:1.25; padding:0 3px; border-radius:8px; cursor:grab; animation:wrPop .25s ease-out; }
+  .wr-t.sym { color:#c2410c; }
+  .wr-t.sp { min-width:34px; border-bottom:3px dotted #cdbfa5; }
+  .wr-t.speaking { background:#ffd166; }
+  .wr-gap { width:0; height:56px; border-radius:8px; background:rgba(255,122,77,.25); border:2px dashed var(--acc); animation:wrGap .15s ease-out forwards; }
+  .wr-end { width:48px; height:56px; border-radius:8px; border:2px dashed #cdbfa5; }
+  @keyframes wrGap { to { width:52px; } }
+  @keyframes wrPop { from { transform:scale(.5); } to { transform:scale(1); } }
+  .wr-ghost { position:fixed; z-index:100; pointer-events:none; font-size:3rem; padding:4px 14px; background:#fff; color:#1b1530; border-radius:14px; box-shadow:0 6px 18px rgba(0,0,0,.5); transform:translate(-50%,-130%); }
+  .wr-ghost.del { background:#ffd6d6; }
+  .wr-bar { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
   .chart-wrap { overflow:auto; max-height:72vh; border-radius:14px; background:var(--card); box-shadow:0 3px 0 #0b0812; }
   table.chart { border-collapse:separate; border-spacing:0; width:100%; min-width:900px; color:var(--ink); }
   table.chart th, table.chart td { border-right:1px solid rgba(255,255,255,.08); border-bottom:1px solid rgba(255,255,255,.08); text-align:center; padding:6px 4px; background:var(--card); }
@@ -248,6 +270,7 @@
   <button data-tab="letters" class="active">अक्षर · Letters</button>
   <button data-tab="bara">बाह्रखरी · Barakhari</button>
   <button data-tab="chartTab">📊 बाह्रखरी चार्ट · Barakhari Chart</button>
+  <button data-tab="writeTab">✍️ स्वतन्त्र लेखन · Free Writing</button>
   <button data-tab="words">शब्द · Build Words</button>
   <button data-tab="spell">🎤 Say the Letter</button>
   <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
@@ -290,6 +313,20 @@
     <div class="sound-bar"><button class="btn alt soundBtn"></button></div>
     <p class="hint">Every consonant with every vowel sign. Tap any box to hear it.</p>
     <div class="chart-wrap"><table class="chart" id="chart"></table></div>
+  </section>
+
+  <section id="writeTab">
+    <div class="sound-bar"><button class="btn alt soundBtn"></button></div>
+    <p class="hint">Touch and hold a letter, then drag it down into the white box. Tap a letter to hear it.</p>
+    <div class="chart-wrap wr-chart" id="wrWrap"><table class="chart wr" id="wrChart"></table></div>
+    <div class="wr-syms" id="wrSyms"></div>
+    <div class="wr-area" id="wrArea"></div>
+    <div class="wr-bar">
+      <button class="btn alt" id="wrSay">🔊 Read</button>
+      <button class="btn alt" id="wrBack">⌫ Back</button>
+      <button class="btn alt" id="wrClear">🗑 Clear</button>
+    </div>
+    <p class="hint">Drag a letter inside the box to move it. Drag it out of the box to remove it.</p>
   </section>
 
   <section id="words" class="turn-left">
@@ -1875,6 +1912,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     showTabTitle(b);
     document.getElementById('mainNav').classList.remove('open');
     document.querySelectorAll('section').forEach(s=>s.classList.toggle('show', s.id===b.dataset.tab));
+    if(b.dataset.tab==='writeTab') requestAnimationFrame(wrColW);
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
     if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
     if(b.dataset.tab==='catch') ctEnter();
@@ -1939,6 +1977,131 @@ $('#chart').innerHTML =
     CHART_VOWELS.map(v => { const f = c.ch + MATRAS[v.m][0]; return `<td><button data-say="${f}">${f}</button></td>`; }).join('') +
     '</tr>').join('') + '</tbody>';
 $('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
+
+
+// ---------- free writing: drag letters from the chart into the writing box ----------
+const WR_SYMS = [['।','sym'],[',','sym'],['!','sym'],['?','sym'],[' ','space']];
+let wr = store.get('ne-write', []);           // tokens: a letter or syllable, a symbol, or ' ' for a space
+let wrDrag = null;                           // {ch, from:-1 | index in wr, ghost}
+let wrIns = -1;
+const wrArea = $('#wrArea');
+function wrColW(){
+  const w = $('#wrWrap').clientWidth; if(!w) return;
+  const first = 60, col = Math.floor((w - first - 2) / 5);   // exactly 5 columns fit across, the rest scroll
+  const t = $('#wrChart'); t.style.width = (first + col*13) + 'px';
+  t.querySelectorAll('thead th.vh, tbody td').forEach(c => c.style.width = col + 'px');
+  t.querySelector('thead th.ch').style.width = first + 'px';
+}
+$('#wrChart').innerHTML =
+  '<thead><tr><th class="ch"></th>' + CHART_VOWELS.map(v=>`<th class="vh" data-ch="${v.v}">${v.v}</th>`).join('') + '</tr></thead>' +
+  '<tbody>' + CONS.filter(c=>c.ch).map(c =>
+    `<tr><th class="ch" data-ch="${c.ch}">${c.ch}</th>` +
+    CHART_VOWELS.map(v => { const f = c.ch + MATRAS[v.m][0]; return `<td><button data-ch="${f}">${f}</button></td>`; }).join('') +
+    '</tr>').join('') + '</tbody>';
+$('#wrSyms').innerHTML = WR_SYMS.map(x => `<button class="wr-sym ${x[1]}" data-ch="${x[0]}" data-sym="1">${x[1]==='space' ? '␣ space' : x[0]}</button>`).join('');
+function wrRender(){
+  let h = '';
+  const list = wrDrag && wrDrag.from >= 0 ? wr.filter((_, i) => i !== wrDrag.from) : wr;
+  list.forEach((t, i) => {
+    if(wrDrag && wrIns === i) h += '<span class="wr-gap"></span>';
+    const real = wrDrag && wrDrag.from >= 0 && i >= wrDrag.from ? i + 1 : i;
+    h += t === ' ' ? `<span class="wr-t sp" data-ch=" " data-i="${real}">&nbsp;</span>` :
+         `<span class="wr-t${'।,!?'.includes(t) ? ' sym' : ''}" data-ch="${t}" data-i="${real}">${t}</span>`;
+  });
+  if(wrDrag && wrIns >= list.length) h += '<span class="wr-gap"></span>';
+  else h += '<span class="wr-end"></span>';           // room for the next letter
+  wrArea.innerHTML = h;
+}
+function wrSave(){ store.set('ne-write', wr); }
+function wrInsertIndex(x, y){
+  const toks = [...wrArea.querySelectorAll('.wr-t')];
+  for(let i = 0; i < toks.length; i++){
+    const r = toks[i].getBoundingClientRect();
+    if(y < r.top) return i;
+    if(y <= r.bottom && x < r.left + r.width/2) return i;
+  }
+  return toks.length;
+}
+function wrInside(x, y){ const r = wrArea.getBoundingClientRect(); return x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6; }
+function wrMove(x, y){
+  const g = wrDrag.ghost; g.style.left = x + 'px'; g.style.top = y + 'px';
+  const inside = wrInside(x, y);
+  wrArea.classList.toggle('over', inside);
+  g.classList.toggle('del', !inside && wrDrag.from >= 0);
+  const n = inside ? wrInsertIndex(x, y) : -1;
+  if(n !== wrIns){ wrIns = n; wrRender(); }
+}
+function wrEnd(x, y, cancel){
+  const d = wrDrag; if(!d) return;
+  wrDrag = null; d.ghost.remove(); wrArea.classList.remove('over');
+  const inside = !cancel && wrInside(x, y);
+  if(d.from >= 0){
+    const t = wr.splice(d.from, 1)[0];
+    if(inside || cancel){ const at = cancel ? d.from : Math.min(wrIns < 0 ? wr.length : wrIns, wr.length); wr.splice(at, 0, t); }
+  } else if(inside){
+    wr.splice(Math.min(wrIns < 0 ? wr.length : wrIns, wr.length), 0, d.ch);
+    if(d.ch !== ' ' && !d.sym) say(d.ch);
+  }
+  wrIns = -1; wrSave(); wrRender();
+  const e = wrArea.lastElementChild; if(e) wrArea.scrollTop = wrArea.scrollHeight;
+}
+// one gesture handler for the chart, the symbols and the letters already in the box
+(function(){
+  let g = null, hold = null;
+  const start = () => {
+    if(!g || g.active) return;
+    g.active = true;
+    const ghost = document.createElement('div'); ghost.className = 'wr-ghost';
+    ghost.textContent = g.ch === ' ' ? '␣' : g.ch; document.body.appendChild(ghost);
+    wrDrag = {ch:g.ch, from:g.from, sym:g.sym, ghost}; wrIns = -1;
+    if(g.from >= 0) wrRender();
+    wrMove(g.x, g.y);
+    try{ navigator.vibrate && navigator.vibrate(20); }catch(e){}
+  };
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest('#writeTab [data-ch]'); if(!el || !e.isPrimary) return;
+    const i = el.dataset.i;
+    g = {ch:el.dataset.ch, from: i !== undefined ? +i : -1, sym: !!el.dataset.sym, id:e.pointerId, sx:e.clientX, sy:e.clientY, x:e.clientX, y:e.clientY, active:false, touch:e.pointerType !== 'mouse', moved:false};
+    if(g.touch) hold = setTimeout(start, 200);
+  });
+  document.addEventListener('pointermove', e => {
+    if(!g || e.pointerId !== g.id) return;
+    g.x = e.clientX; g.y = e.clientY;
+    const far = Math.hypot(g.x - g.sx, g.y - g.sy);
+    if(!g.active){
+      if(g.touch){ if(far > 12){ clearTimeout(hold); g = null; } }   // finger moved first: let the chart scroll
+      else if(far > 6) start();
+    }
+    if(g && g.active) wrMove(g.x, g.y);
+  });
+  const up = (e, cancel) => {
+    if(!g || e.pointerId !== g.id) return;
+    clearTimeout(hold);
+    if(g.active) wrEnd(e.clientX, e.clientY, cancel);
+    else if(!cancel && g.ch.trim() && !g.sym) say(g.ch);          // a tap plays the sound
+    g = null;
+  };
+  document.addEventListener('pointerup', e => up(e, false));
+  document.addEventListener('pointercancel', e => up(e, true));
+  // once a drag has begun the page must not scroll under the finger
+  document.addEventListener('touchmove', e => { if(g && g.active) e.preventDefault(); }, {passive:false});
+  document.addEventListener('contextmenu', e => { if(e.target.closest('#writeTab')) e.preventDefault(); });
+})();
+$('#wrBack').addEventListener('click', () => { wr.pop(); wrSave(); wrRender(); });
+let wrClearAsk = 0;
+$('#wrClear').addEventListener('click', e => {
+  if(Date.now() - wrClearAsk > 2500){ wrClearAsk = Date.now(); e.target.textContent = '🗑 Sure?'; setTimeout(() => e.target.textContent = '🗑 Clear', 2500); return; }
+  wr = []; wrSave(); wrRender(); e.target.textContent = '🗑 Clear'; wrClearAsk = 0;
+});
+$('#wrSay').addEventListener('click', () => {
+  const idx = []; wr.forEach((t, i) => { if(t.trim() && !'।,!?'.includes(t)) idx.push(i); });
+  if(!idx.length) return;
+  sayParts(idx.map(i => wr[i]), 250, k => {
+    wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === idx[k]));
+  });
+});
+wrRender();
+window.addEventListener('resize', wrColW);
 
 // ---------- balloon pop: the voice says a letter, kids pop the balloon that shows it ----------
 let bpTarget = null, bpScore = 0, bpLocked = false, bpRepeat = null;
