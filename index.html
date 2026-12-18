@@ -1607,18 +1607,23 @@ function stopAllSound(){
   liveAudio.clear();
 }
 // boost: recorded voices can be made louder than the normal maximum (for a child holding the phone to the ear).
-// Off / Loud / Max. A limiter keeps the loud level from crackling. The device (text-to-speech) voice cannot be boosted.
-const BOOST = [['Off', 1], ['Loud', 2.5], ['Max', 4]];
+// Off / Loud / Max. The sound is raised and then softly clipped (tanh), which makes it a lot louder without cracking.
+// The device (text-to-speech) voice cannot be boosted by a web page.
+const BOOST = [['Off', 1], ['Loud', 3], ['Max', 6]];
 let boostLevel = store.get('ne-boost', 0), boostCtx = null, boostGain = null;
+function boostCurve(){
+  const n = 2048, c = new Float32Array(n);
+  for(let i = 0; i < n; i++){ const x = i * 2 / (n - 1) - 1; c[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }   // x is the boosted signal in -1..1
+  return c;
+}
 function boostChain(){
   if(!boostCtx){
     const C = window.AudioContext || window.webkitAudioContext; if(!C) return null;
     boostCtx = new C(); boostGain = boostCtx.createGain();
-    const lim = boostCtx.createDynamicsCompressor();
-    lim.threshold.value = -12; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
-    boostGain.connect(lim); lim.connect(boostCtx.destination);
+    const shaper = boostCtx.createWaveShaper(); shaper.curve = boostCurve(); shaper.oversample = '4x';
+    boostGain.connect(shaper); shaper.connect(boostCtx.destination);
   }
-  boostGain.gain.value = BOOST[boostLevel][1];
+  boostGain.gain.value = BOOST[boostLevel][1] / 2.2;       // the curve takes the signal up another 2.2 times at its steep part
   if(boostCtx.state === 'suspended') boostCtx.resume();
   return boostGain;
 }
@@ -2021,7 +2026,7 @@ function setBoostBtn(){ const b = $('#boostBtn'); b.textContent = '📢 Boost so
 setBoostBtn();
 $('#boostBtn').addEventListener('click', () => {
   boostLevel = (boostLevel + 1) % BOOST.length; store.set('ne-boost', boostLevel); setBoostBtn();
-  if(boostGain) boostGain.gain.value = BOOST[boostLevel][1];
+  if(boostGain) boostGain.gain.value = BOOST[boostLevel][1] / 2.2;
   say('अ');          // play a sound so the new level can be heard
 });
 
