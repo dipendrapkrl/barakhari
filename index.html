@@ -50,7 +50,7 @@
   .rung.now { border:2px solid var(--acc3); color:var(--acc3); }
   .sound-bar { margin:10px 0 0; }
   .soundBtn { white-space:nowrap; }
-  .tr-stage { position:relative; width:min(86vw, 440px); aspect-ratio:1; margin:12px auto; border-radius:18px; overflow:hidden; background:#fffaf0; box-shadow:0 3px 0 #0b0812; touch-action:none; }
+  .tr-stage { position:relative; width:min(96vw, 660px); aspect-ratio:1; margin:12px auto; border-radius:18px; overflow:hidden; background:#fffaf0; box-shadow:0 3px 0 #0b0812; touch-action:none; }
   .tr-stage canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
@@ -2318,12 +2318,34 @@ function trResample(st){
   return out;
 }
 function trPool(){ return (trMode === 'vowel' ? VOWELS : trMode === 'cons' ? CONS : [...VOWELS, ...CONS]).filter(c => c.ch); }
-function trGlyph(ctx, size, ch, mode, width){
-  // draws the letter centred, shrunk if it is wide; mode 'fill' or 'stroke'
+// the letter is drawn up to 1.5 times larger than the plain size, as large as still fits in the box
+let trMeasureCtx = null;
+const trKCache = {};
+function trBase(ctx, size, ch){
   let fs = size * 0.62;
   ctx.font = `${fs}px "Noto Sans Devanagari", system-ui, sans-serif`;
   const w = ctx.measureText(ch).width;
   if(w > size * 0.8){ fs = fs * size * 0.8 / w; ctx.font = `${fs}px "Noto Sans Devanagari", system-ui, sans-serif`; }
+  return fs;
+}
+function trKFor(ch){
+  if(trKCache[ch]) return trKCache[ch];
+  trMeasureCtx = trMeasureCtx || document.createElement('canvas').getContext('2d');
+  const c = trMeasureCtx, S = 1000, m = 30;
+  trBase(c, S, ch); c.textAlign = 'center'; c.textBaseline = 'middle';
+  const t = c.measureText(ch);
+  const lim = (room, d) => d > 1 ? room / d : 9;
+  const K = Math.max(1, Math.min(1.5, lim(S/2 - m, t.actualBoundingBoxLeft), lim(S/2 - m, t.actualBoundingBoxRight), lim(S*0.52 - m, t.actualBoundingBoxAscent), lim(S*0.48 - m, t.actualBoundingBoxDescent)));
+  if(document.fonts && document.fonts.check('10px "Noto Sans Devanagari"')) trKCache[ch] = K;   // only remember it once the real font is in use
+  return K;
+}
+// a stroke point from the stroke data (made on the plain-size letter), moved to where the bigger letter is
+const trPt = (p, ch) => { const K = trKFor(ch); return [0.5 + (p[0] - 0.5) * K, 0.52 + (p[1] - 0.52) * K]; };
+const trStrokesFor = ch => STROKES[ch].map(st => st.map(p => trPt(p, ch)));
+function trGlyph(ctx, size, ch, mode, width){
+  // draws the letter centred; mode 'fill' or 'stroke'
+  const fs = trBase(ctx, size, ch) * trKFor(ch);
+  ctx.font = `${fs}px "Noto Sans Devanagari", system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if(mode === 'stroke'){ ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.strokeText(ch, size / 2, size * 0.52); }
   ctx.fillText(ch, size / 2, size * 0.52);
@@ -2449,7 +2471,7 @@ function trSucceed(){
 // "show me": a dot draws the letter in the right order
 function trShowMe(){
   if(!trCur || !STROKES[trCur.ch]) return;
-  const id = ++trPlayId, st = STROKES[trCur.ch], w = trDotsCv.width, g = trDotsCv.getContext('2d');
+  const id = ++trPlayId, st = trStrokesFor(trCur.ch), w = trDotsCv.width, g = trDotsCv.getContext('2d');
   trPlaying = true;
   const len = p => p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
   let si = 0, t = 0, last = null;
@@ -2492,7 +2514,7 @@ function trNew(){
   trInk.getContext('2d').clearRect(0, 0, trInk.width, trInk.height);
   trPlayId++; trPlaying = false; trNeedLift = false; trSi = 0; trDi = 0;
   trStrokeMode = !!STROKES[trCur.ch];
-  if(trStrokeMode){ trSD = STROKES[trCur.ch].map(trResample); trDots = []; trReached = []; }
+  if(trStrokeMode){ trSD = trStrokesFor(trCur.ch).map(trResample); trDots = []; trReached = []; }
   else { trDots = trMakeDots(trCur.ch); trReached = trDots.map(() => false); }
   $('#trCheck').style.display = trStrokeMode ? 'none' : '';
   $('#trShow').style.display = trStrokeMode ? '' : 'none';
