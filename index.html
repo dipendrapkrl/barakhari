@@ -1619,7 +1619,7 @@ function sayEnglish(text){
   }catch(e){}
 }
 function highlightSlot(k){ document.querySelectorAll('#wSlots .slot').forEach((s,j)=>s.classList.toggle('speaking', j===k)); }
-function sayParts(parts, gap = 100, onStep = null, rate = 0.75){
+function sayParts(parts, gap = 100, onStep = null, rate = 0.75, overlap = 0){
   try{
     if(!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
@@ -1634,9 +1634,16 @@ function sayParts(parts, gap = 100, onStep = null, rate = 0.75){
         i++;
         const a = makeAudio(clip);
         // recorded clips are trimmed, so the next part starts straight away
-        a.onended = () => setTimeout(next, 0);
-        a.onerror = () => setTimeout(next, 0);
-        a.play().catch(() => setTimeout(next, 0));
+        let go = false;
+        const once = () => { if(go) return; go = true; clearInterval(iv); setTimeout(next, 0); };
+        // with overlap, the next clip starts just before this one ends
+        const iv = overlap > 0 ? setInterval(() => {
+          if(a.paused && !a.ended){ clearInterval(iv); return; }          // stopped from outside
+          if(a.duration && a.currentTime >= a.duration - overlap) once();
+        }, 10) : 0;
+        a.onended = once;
+        a.onerror = once;
+        a.play().catch(once);
         return;
       }
       const u = new SpeechSynthesisUtterance(parts[i++]);
@@ -2098,7 +2105,7 @@ $('#wrSay').addEventListener('click', () => {
   if(!idx.length) return;
   sayParts(idx.map(i => wr[i]), 0, k => {
     wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === idx[k]));
-  }, 1.1);
+  }, 1.1, 0.14);
 });
 wrRender();
 window.addEventListener('resize', wrColW);
