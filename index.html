@@ -1437,6 +1437,22 @@ let WORDS = [
   {w:'दुलही', r:'dulahii', en:'bride', em:'👰', s:['दु','ल','ही']},
   {w:'कपास', r:'kapaas', en:'cotton', em:'☁️', s:['क','पा','स']},
 ];
+// letters that sound the same in Nepali: short and long i and u (इ ई, कि की, उ ऊ, कु कू), श ष स, ण न, ऋ रि.
+// Games that ask by sound never offer two of these together, so there is always one clear answer.
+const SAME_SOUND = {'ई':'इ','ऊ':'उ','ी':'ि','ू':'ु','श':'स','ष':'स','ण':'न','ऋ':'रि'};
+const soundKey = t => [...t].map(c => SAME_SOUND[c] || c).join('');
+const sameSound = (a, b) => soundKey(a) === soundKey(b);
+// n items from the candidates that sound different from everything in `avoid` and from each other
+function distinctPick(cands, avoid, n, get = x => x){
+  const out = [];
+  for(const c of shuffle(cands.slice())){
+    if(out.length >= n) break;
+    const t = get(c);
+    if(avoid.some(a => sameSound(a, t)) || out.some(o => sameSound(get(o), t))) continue;
+    out.push(c);
+  }
+  return out;
+}
 const DISTRACTORS = ['का','नि','सु','ही','पो','ले','गो','ती','रू','बा','मु','खा'];
 
 // keep only easier words: up to four syllables, no conjunct (virama) letters
@@ -1731,8 +1747,7 @@ function lqNext(){
   lqLocked = false;
   const pool = lqPool();
   lqCur = rand(pool);
-  const opts = new Set([lqCur.ch]);
-  while(opts.size < 4) opts.add(rand(pool).ch);
+  const opts = new Set([lqCur.ch, ...distinctPick(pool, [lqCur.ch], 3, c => c.ch).map(c => c.ch)]);
   lqShowLetter('🔊', 'in');
   $('#lqOpts').innerHTML = shuffle([...opts]).map((o,i) => `<button data-v="${o}">${o}</button>`).join('');
   $('#lqOpts').querySelectorAll('button').forEach(b => b.addEventListener('click', () => lqAnswer(b)));
@@ -2231,9 +2246,7 @@ function bpSpawn(){
   const stage = $('#bpStage');
   stage.innerHTML = '';
   const pool = bpPool();
-  const picks = [];
-  while(picks.length < 6){ const c = rand(pool); if(!picks.includes(c) && c !== bpTarget) picks.push(c); }
-  picks[0] = bpTarget;                       // the target is always on the stage
+  const picks = [bpTarget, ...distinctPick(pool, [bpTarget.ch], 5, c => c.ch)];   // the target is always on the stage
   picks.sort(() => Math.random() - 0.5);
   picks.forEach((c, i) => {
     const b = document.createElement('button');
@@ -2570,7 +2583,8 @@ function ctNewTarget(){ ctTarget = rand(bpPool()); ctLocked = false; $('#ctMsg')
 function ctDrop(){
   const stage = $('#ctStage');
   // the target falls about one time in three, so there is always something to catch
-  const c = Math.random() < 0.33 ? ctTarget : rand(bpPool());
+  let c = Math.random() < 0.33 ? ctTarget : rand(bpPool());
+  for(let k = 0; k < 20 && c !== ctTarget && sameSound(c.ch, ctTarget.ch); k++) c = rand(bpPool());   // nothing that sounds like the target except the target
   const b = document.createElement('button');
   b.className = 'fall';
   b.textContent = c.ch;
@@ -2630,7 +2644,7 @@ function ldRender(){
     return `<div class="rung ${cls}">${i < ldStep ? p : '?'}</div>`;
   }).reverse().join('');
   const correct = ldWord.s[ldStep];
-  const others = shuffle(ldPieces().filter(p => p !== correct)).slice(0, 5);
+  const others = distinctPick(ldPieces().filter(p => p !== correct), [correct], 5);
   $('#ldChoices').innerHTML = shuffle([correct, ...others]).map(p => `<button class="tile" data-v="${p}">${p}</button>`).join('');
   $('#ldChoices').querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => ldPick(t)));
 }
@@ -2748,7 +2762,7 @@ function loadWord(){
   fill = [];
   // beginner mode offers plain letters as the wrong choices; otherwise barakhari pieces
   const pool = beginner ? [...VOWELS, ...CONS].map(c => c.ch).filter(c => [...c].length === 1) : DISTRACTORS;
-  const extras = shuffle(pool.filter(x=>!W.s.includes(x))).slice(0, Math.max(0, 6 - W.s.length));   // six tiles to choose from
+  const extras = distinctPick(pool.filter(x=>!W.s.includes(x)), W.s, Math.max(0, 6 - W.s.length));   // six tiles to choose from
   tiles = shuffle([...W.s, ...extras]);
 }
 function renderWord(){
@@ -2837,9 +2851,10 @@ function newQ(){
   const c = rand(CONS), m = rand(MATRAS);
   const correct = c.ch + m[0];
   const opts = new Set([correct]);
-  while(opts.size < 4){
-    const c2 = rand(CONS), m2 = rand(MATRAS);
-    opts.add(c2.ch + m2[0]);
+  let guard = 0;
+  while(opts.size < 4 && guard++ < 200){
+    const c2 = rand(CONS), m2 = rand(MATRAS), f = c2.ch + m2[0];
+    if([...opts].every(o => !sameSound(o, f))) opts.add(f);
   }
   quizCur = { form: correct, roman: romanOf(c,m) };
   $('#qPrompt').textContent = '';
