@@ -2031,7 +2031,7 @@ let wrIns = -1;
 const wrArea = $('#wrArea');
 function wrColW(){
   const w = $('#wrWrap').clientWidth; if(!w) return;
-  const first = 60, col = Math.floor((w - first - 2) / 5);   // exactly 5 columns fit across, the rest scroll
+  const first = 60, col = (w - first) / 5;   // exactly 5 columns fit across, the rest scroll
   const t = $('#wrChart'); t.style.width = (first + col*13) + 'px';
   t.querySelectorAll('thead th.vh, tbody td').forEach(c => c.style.width = col + 'px');
   t.querySelector('thead th.ch').style.width = first + 'px';
@@ -2178,8 +2178,18 @@ wrRenderSaved();
 // scroll buttons: the chart and the page move only with these, so a finger on a letter is never a scroll
 document.querySelectorAll('[data-wrscroll]').forEach(b => b.addEventListener('click', () => {
   const w = $('#wrWrap'), d = b.dataset.wrscroll;
-  const col = (w.clientWidth - 60) / 5, row = w.querySelector('tbody tr').getBoundingClientRect().height;
-  w.scrollBy({left: d === 'left' ? -col*5 : d === 'right' ? col*5 : 0, top: d === 'up' ? -row*3 : d === 'down' ? row*3 : 0, behavior:'smooth'});
+  const cell = w.querySelector('tbody td').getBoundingClientRect();
+  const colW = cell.width, rowH = cell.height;
+  const firstW = w.querySelector('tbody th.ch').getBoundingClientRect().width;
+  const headH = w.querySelector('thead').getBoundingClientRect().height;
+  // move on the column / row grid, one step less than a screenful, so the line that was cut off at the edge
+  // is shown in full and the last full one stays in view as a landmark
+  const cols = Math.max(1, Math.floor((w.clientWidth - firstW) / colW + 0.05));
+  const rows = Math.max(1, Math.floor((w.clientHeight - headH) / rowH + 0.05));
+  let left = w.scrollLeft, top = w.scrollTop;
+  if(d === 'left' || d === 'right') left = (Math.round(left / colW) + (d === 'right' ? 1 : -1) * Math.max(1, cols - 1)) * colW;
+  else top = (Math.round(top / rowH) + (d === 'down' ? 1 : -1) * Math.max(1, rows - 1)) * rowH;
+  w.scrollTo({left: Math.max(0, Math.min(left, w.scrollWidth - w.clientWidth)), top: Math.max(0, Math.min(top, w.scrollHeight - w.clientHeight)), behavior:'smooth'});
 }));
 $('#wrPgUp').addEventListener('click', () => window.scrollBy({top: -innerHeight*0.6, behavior:'smooth'}));
 $('#wrPgDown').addEventListener('click', () => window.scrollBy({top: innerHeight*0.6, behavior:'smooth'}));
