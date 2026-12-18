@@ -2003,6 +2003,30 @@ setSoundBtns();
 // no copying: block the long-press / right-click menu, selection and text dragging everywhere on the page
 ['contextmenu','selectstart','dragstart','copy','cut'].forEach(t => document.addEventListener(t, e => { if(!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault(); }));
 
+// long press on any Hear button: plays it again, slowed down
+(function(){
+  let timer = null, startX = 0, startY = 0, suppress = false;
+  const isHear = el => el && el.closest && el.closest('button[id$="Say"]');
+  document.addEventListener('pointerdown', e => {
+    const b = isHear(e.target); if(!b || !e.isPrimary) return;
+    startX = e.clientX; startY = e.clientY; suppress = false; stretchUntil = 0;   // a normal tap is never slowed
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      suppress = true;
+      b.classList.add('holding');
+      stretchUntil = Date.now() + 9000;
+      try{ navigator.vibrate && navigator.vibrate(25); }catch(_){}
+      b.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true}));   // plays it again, now slow
+      setTimeout(() => b.classList.remove('holding'), 600);
+    }, 450);
+  });
+  document.addEventListener('pointermove', e => { if(timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 14){ clearTimeout(timer); timer = null; } });
+  const end = () => { clearTimeout(timer); timer = null; };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  // the tap that ends a long press must not play the sound a second time
+  document.addEventListener('click', e => { if(suppress && isHear(e.target) && e.isTrusted){ e.stopImmediatePropagation(); e.preventDefault(); suppress = false; } }, true);
+})();
+
 // ---------- tabs ----------
 // the header shows the name of the tab that is open
 function showTabTitle(b){ document.querySelector('header h1').textContent = b.textContent.trim(); }
