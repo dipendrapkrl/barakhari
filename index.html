@@ -9,6 +9,10 @@
   @font-face { font-family:'Noto Sans Devanagari'; src:url('fonts/NotoSansDevanagari.woff2') format('woff2'); font-display:swap; }
   :root { --bg:#fff8ef; --card:#ffffff; --ink:#2b2140; --muted:#7a6f8f; --acc:#e4572e; --acc2:#17a398; --acc3:#ffb627; --good:#2e9d4f; --bad:#d64545; }
   * { box-sizing:border-box; }
+  /* nothing on the page is for copying: no text selection, no long-press menu, no dragging of images or text */
+  html, body, body * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  input, textarea { -webkit-user-select:text; user-select:text; }
+  img { -webkit-user-drag:none; user-drag:none; }
   body { margin:0; font-family:'Noto Sans Devanagari', system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:1.2rem; }
   header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; background:var(--acc); color:#fff; }
   header h1 { font-size:1.7rem; margin:0; }
@@ -1944,6 +1948,9 @@ setSoundBtns();
   if(isNaN(d)){ el.textContent = 'Version: local copy (not deployed)'; return; }
   el.textContent = 'Deployed: ' + d.toLocaleString('en-CA', {timeZone:'America/Toronto', year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true, timeZoneName:'short'});
 })();
+
+// no copying: block the long-press / right-click menu, selection and text dragging everywhere on the page
+['contextmenu','selectstart','dragstart','copy','cut'].forEach(t => document.addEventListener(t, e => { if(!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault(); }));
 
 // ---------- tabs ----------
 // the header shows the name of the tab that is open
