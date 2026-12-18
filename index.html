@@ -2053,9 +2053,9 @@ const CHART_VOWELS = [
   {v:'ओ',r:'o',m:9},{v:'औ',r:'au',m:10},{v:'अं',r:'am',m:11},{v:'अः',r:'ah',m:12}
 ];
 $('#chart').innerHTML =
-  '<thead><tr><th class="ch"></th>' + CHART_VOWELS.map(v=>`<th class="vh">${v.v}<br><span class="vr">${v.r}</span></th>`).join('') + '</tr></thead>' +
+  '<thead><tr><th class="ch"></th>' + CHART_VOWELS.map(v=>`<th class="vh">${v.v}</th>`).join('') + '</tr></thead>' +
   '<tbody>' + CONS.filter(c=>c.ch).map(c =>
-    `<tr><th class="ch">${c.ch}<small>${c.r}</small></th>` +
+    `<tr><th class="ch">${c.ch}</th>` +
     CHART_VOWELS.map(v => { const f = c.ch + MATRAS[v.m][0]; return `<td><button data-say="${f}">${f}</button></td>`; }).join('') +
     '</tr>').join('') + '</tbody>';
 $('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
