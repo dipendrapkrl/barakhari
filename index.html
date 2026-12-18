@@ -55,7 +55,12 @@
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
   /* free writing */
-  .chart-wrap.wr-chart { max-height:32vh; }
+  .chart-wrap.wr-chart { max-height:32vh; overflow:hidden; touch-action:none; }
+  .wr-nav { display:flex; gap:8px; justify-content:center; margin:6px 0; }
+  .wr-nav button { min-width:64px; min-height:46px; font-size:1.3rem; }
+  .wr-sym, .wr-t, .wr-end { touch-action:none; }
+  .wr-page { position:fixed; right:10px; bottom:14px; z-index:40; display:flex; flex-direction:column; gap:8px; }
+  .wr-page button { width:56px; height:56px; border-radius:50%; font-size:1.5rem; padding:0; opacity:.92; box-shadow:0 3px 10px rgba(0,0,0,.5); }
   table.chart.wr { min-width:0; table-layout:fixed; }
   table.chart.wr th.ch { min-width:0; font-size:1.5rem; }
   table.chart.wr td button { font-size:1.5rem; }
@@ -63,7 +68,7 @@
   .wr-syms { display:flex; gap:8px; justify-content:center; margin:10px 0 8px; flex-wrap:wrap; }
   .wr-sym { min-width:58px; height:52px; padding:0 12px; border-radius:12px; background:#322a48; color:var(--acc3); border:2px solid rgba(255,255,255,.15); font:inherit; font-size:1.8rem; display:flex; align-items:center; justify-content:center; cursor:grab; }
   .wr-sym.space { font-size:1rem; color:var(--muted); min-width:96px; }
-  .wr-area { display:flex; flex-wrap:wrap; align-items:flex-end; align-content:flex-start; gap:2px; min-height:120px; max-height:28vh; overflow-y:auto; padding:12px; border-radius:16px; background:#fffaf0; color:#1b1530; box-shadow:0 3px 0 #0b0812 inset; border:3px dashed #cdbfa5; }
+  .wr-area { display:flex; flex-wrap:wrap; align-items:flex-end; align-content:flex-start; gap:2px; min-height:120px; max-height:28vh; overflow-y:auto; padding:12px 74px 12px 12px; border-radius:16px; background:#fffaf0; color:#1b1530; box-shadow:0 3px 0 #0b0812 inset; border:3px dashed #cdbfa5; }
   .wr-area.over { border-color:var(--acc); background:#fff3dc; }
   .wr-t { font-size:2.6rem; line-height:1.25; padding:0 3px; border-radius:8px; cursor:grab; animation:wrPop .25s ease-out; }
   .wr-t.sym { color:#c2410c; }
@@ -325,7 +330,13 @@
 
   <section id="writeTab">
     <div class="sound-bar"><button class="btn alt soundBtn"></button></div>
-    <p class="hint">Touch and hold a letter, then drag it down into the white box. Tap a letter to hear it.</p>
+    <p class="hint">Tap a letter to hear it. Drag a letter down into the white box. Use the arrows to move the chart.</p>
+    <div class="wr-nav">
+      <button class="btn alt" data-wrscroll="left" aria-label="Chart left">◀</button>
+      <button class="btn alt" data-wrscroll="up" aria-label="Chart up">▲</button>
+      <button class="btn alt" data-wrscroll="down" aria-label="Chart down">▼</button>
+      <button class="btn alt" data-wrscroll="right" aria-label="Chart right">▶</button>
+    </div>
     <div class="chart-wrap wr-chart" id="wrWrap"><table class="chart wr" id="wrChart"></table></div>
     <div class="wr-syms" id="wrSyms"></div>
     <div class="wr-area" id="wrArea"></div>
@@ -338,6 +349,10 @@
     <p class="hint">Drag a letter inside the box to move it. Drag it out of the box to remove it.</p>
     <h3 class="wr-h">💾 Saved · सुरक्षित</h3>
     <div id="wrSaved"></div>
+    <div class="wr-page">
+      <button class="btn" id="wrPgUp" aria-label="Page up">⬆</button>
+      <button class="btn" id="wrPgDown" aria-label="Page down">⬇</button>
+    </div>
   </section>
 
   <section id="words" class="turn-left">
@@ -2091,15 +2106,13 @@ function wrEnd(x, y, cancel){
     const el = e.target.closest('#writeTab [data-ch]'); if(!el || !e.isPrimary) return;
     const i = el.dataset.i;
     g = {ch:el.dataset.ch, from: i !== undefined ? +i : -1, sym: !!el.dataset.sym, id:e.pointerId, sx:e.clientX, sy:e.clientY, x:e.clientX, y:e.clientY, active:false, touch:e.pointerType !== 'mouse', moved:false};
-    if(g.touch) hold = setTimeout(start, 200);
   });
   document.addEventListener('pointermove', e => {
     if(!g || e.pointerId !== g.id) return;
     g.x = e.clientX; g.y = e.clientY;
     const far = Math.hypot(g.x - g.sx, g.y - g.sy);
     if(!g.active){
-      if(g.touch){ if(far > 12){ clearTimeout(hold); g = null; } }   // finger moved first: let the chart scroll
-      else if(far > 6) start();
+      if(far > 8) start();
     }
     if(g && g.active) wrMove(g.x, g.y);
   });
@@ -2112,7 +2125,7 @@ function wrEnd(x, y, cancel){
   };
   document.addEventListener('pointerup', e => up(e, false));
   document.addEventListener('pointercancel', e => up(e, true));
-  // once a drag has begun the page must not scroll under the finger
+  // while dragging the page must not scroll under the finger
   document.addEventListener('touchmove', e => { if(g && g.active) e.preventDefault(); }, {passive:false});
   document.addEventListener('contextmenu', e => { if(e.target.closest('#writeTab')) e.preventDefault(); });
 })();
@@ -2155,6 +2168,15 @@ $('#wrSaved').addEventListener('click', e => {
   }
 });
 wrRenderSaved();
+
+// scroll buttons: the chart and the page move only with these, so a finger on a letter is never a scroll
+document.querySelectorAll('[data-wrscroll]').forEach(b => b.addEventListener('click', () => {
+  const w = $('#wrWrap'), d = b.dataset.wrscroll;
+  const col = (w.clientWidth - 60) / 5, row = w.querySelector('tbody tr').getBoundingClientRect().height;
+  w.scrollBy({left: d === 'left' ? -col*5 : d === 'right' ? col*5 : 0, top: d === 'up' ? -row*3 : d === 'down' ? row*3 : 0, behavior:'smooth'});
+}));
+$('#wrPgUp').addEventListener('click', () => window.scrollBy({top: -innerHeight*0.6, behavior:'smooth'}));
+$('#wrPgDown').addEventListener('click', () => window.scrollBy({top: innerHeight*0.6, behavior:'smooth'}));
 wrRender();
 window.addEventListener('resize', wrColW);
 
