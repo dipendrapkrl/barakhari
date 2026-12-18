@@ -409,7 +409,7 @@
     <div class="panel">
       <div class="hint">Listen to the sound, then pop the balloon with that letter.</div>
       <div class="prompt" id="bpPrompt">🔊</div>
-      <div><button class="btn alt" id="bpSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button></div>
+      <div><button class="btn alt" id="bpSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt repeatBtn"></button> <button class="btn alt" id="bpBeginner"></button></div>
       <div class="msg" id="bpMsg"></div>
       <div class="hint" id="bpScore">Score: 0</div>
     </div>
@@ -2206,7 +2206,20 @@ function bpStartSound(){
   if(repeatOn) bpRepeat = setInterval(() => say(bpTarget.ch), 4000);
 }
 const BP_COLORS = ['#ff6b6b','#ffd166','#06d6a0','#4cc9f0','#b388ff','#ff9f1c'];
-function bpPool(){ return [...VOWELS, ...CONS].filter(c => c.ch); }
+// beginner: only the plain vowels and consonants. Off: any letter on the barakhari chart, with its vowel signs
+let bpBeginner = store.get('ne-bp-beginner', true);
+let bpAllForms = null;
+function bpPool(){
+  if(bpBeginner) return [...VOWELS, ...CONS].filter(c => c.ch);
+  if(!bpAllForms) bpAllForms = [...VOWELS.filter(c => c.ch), ...CONS.filter(c => c.ch).flatMap(c => CHART_VOWELS.filter(v => v.m > 0).map(v => ({ch: c.ch + MATRAS[v.m][0]}))), ...CONS.filter(c => c.ch)];
+  return bpAllForms;
+}
+function setBpBeginnerBtn(){ const b = $('#bpBeginner'); b.textContent = '🌱 Beginner: ' + (bpBeginner ? 'On' : 'Off'); b.classList.toggle('on', bpBeginner); }
+setBpBeginnerBtn();
+$('#bpBeginner').addEventListener('click', () => {
+  bpBeginner = !bpBeginner; store.set('ne-bp-beginner', bpBeginner); setBpBeginnerBtn();
+  bpStopRepeat(); bpNewTarget();
+});
 function bpNewTarget(){
   bpTarget = rand(bpPool());
   bpLocked = false;
