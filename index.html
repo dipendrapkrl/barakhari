@@ -1630,7 +1630,7 @@ function boostInput(level){          // a fresh gain for one clip, feeding the s
 }
 // press and hold a Hear button: the sound is played at Max boost and stretched (slowed down without changing its pitch)
 let stretchUntil = 0;
-const STRETCH_RATE = 0.6;
+const STRETCH_RATE = 0.4;
 const stretching = () => Date.now() < stretchUntil;
 function makeAudio(src){
   const a = new Audio(src);
@@ -1662,7 +1662,7 @@ function speakDevice(text){
     const v = pickVoice(voices);
     if(!v) return;
     u.voice = v; u.lang = v.lang;
-    u.rate = stretching() ? 0.5 : 0.85;
+    u.rate = stretching() ? 0.4 : 0.85;
     speechSynthesis.speak(u);
   }catch(e){}
 }
@@ -1759,7 +1759,7 @@ function sayParts(parts, gap = 100, onStep = null, rate = 0.75, overlap = 0){
       }
       const u = new SpeechSynthesisUtterance(parts[i++]);
       if(v){ u.voice = v; u.lang = v.lang; } else { u.lang = 'ne-NP'; }
-      u.rate = stretching() ? Math.min(rate, 0.5) : rate;
+      u.rate = stretching() ? Math.min(rate, 0.4) : rate;
       u.onend = () => setTimeout(next, gap);
       u.onerror = () => setTimeout(next, gap);
       speechSynthesis.speak(u);
