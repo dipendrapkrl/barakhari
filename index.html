@@ -54,7 +54,15 @@
   .rung.now { border:2px solid var(--acc3); color:var(--acc3); }
   .sound-bar { margin:10px 0 0; }
   .soundBtn { white-space:nowrap; }
-  .tr-stage { position:relative; width:min(86vw, 440px); aspect-ratio:1; margin:12px auto; border-radius:18px; overflow:hidden; background:#fffaf0; box-shadow:0 3px 0 #0b0812; touch-action:none; }
+  .tr-stage { position:relative; width:var(--trSize, min(86vw, 440px)); aspect-ratio:1; margin:12px auto; border-radius:18px; overflow:hidden; background:#fffaf0; box-shadow:0 3px 0 #0b0812; touch-action:none; }
+  #trace .panel { padding:8px 10px; }
+  #trace .lq-modes { gap:6px; margin-bottom:4px; flex-wrap:nowrap; }
+  #trace .lq-modes .btn { padding:7px 9px; font-size:.9rem; white-space:nowrap; }
+  body.on-trace #voiceNote { display:none; }   /* keep the tracing page on one screen */
+  #trace .btn { padding:8px 12px; font-size:1rem; }
+  #trace .hint { margin:2px 0; font-size:.95rem; }
+  #trace .msg { min-height:1.4em; margin:2px 0; font-size:1.05rem; }
+  #trace .tr-stage { margin:6px auto; }
   .tr-stage canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
@@ -1978,6 +1986,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     showTabTitle(b);
     document.getElementById('mainNav').classList.remove('open');
     document.querySelectorAll('section').forEach(s=>s.classList.toggle('show', s.id===b.dataset.tab));
+    document.body.classList.toggle('on-trace', b.dataset.tab === 'trace');
     if(b.dataset.tab==='writeTab') requestAnimationFrame(wrColW);
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
     if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
@@ -2515,6 +2524,23 @@ function trShowMe(){
   requestAnimationFrame(step);
 }
 let trFontReady = false;
+// fit the tracing box to the screen so this page does not need scrolling
+function trFit(){
+  const sec = $('#trace'); if(!sec.classList.contains('show')) return;
+  const st = $('#trStage');
+  const prev = st.style.getPropertyValue('--trSize');
+  st.style.setProperty('--trSize', '10px');                    // measure everything else with a tiny box
+  const rect = st.getBoundingClientRect();
+  const rest = sec.getBoundingClientRect().bottom + window.scrollY - 10 + 24;   // where the page ends without the box, with a little room below
+  const avail = window.innerHeight - rest;
+  const size = Math.max(200, Math.min(window.innerWidth * 0.86, 440, avail));
+  st.style.setProperty('--trSize', size + 'px');
+  const over = document.documentElement.scrollHeight - window.innerHeight;   // anything still overflowing: shrink the box by that much
+  if(over > 0 && size > 200) st.style.setProperty('--trSize', Math.max(200, size - over) + 'px');
+  size = parseFloat(st.style.getPropertyValue('--trSize'));
+  if(trCur && Math.abs(size - (parseFloat(prev) || 0)) > 1 && trSetup()){ trDrawGuide(); trDrawDots(); }
+}
+window.addEventListener('resize', () => { trFit(); });
 function trNew(){
   // wait for the letter font once, so the faint letter and its dots are drawn with the same font
   if(!trFontReady){
@@ -2522,6 +2548,7 @@ function trNew(){
     (document.fonts && document.fonts.load) ? document.fonts.load('40px "Noto Sans Devanagari"', 'अ').then(ok, ok) : ok();
     return;
   }
+  trFit();
   if(!trSetup()) return;
   trCur = rand(trPool()); trDone = false;
   trDrawGuide();
