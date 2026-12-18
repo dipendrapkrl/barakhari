@@ -1619,7 +1619,7 @@ function sayEnglish(text){
   }catch(e){}
 }
 function highlightSlot(k){ document.querySelectorAll('#wSlots .slot').forEach((s,j)=>s.classList.toggle('speaking', j===k)); }
-function sayParts(parts, gap = 100, onStep = null){
+function sayParts(parts, gap = 100, onStep = null, rate = 0.75){
   try{
     if(!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
@@ -1641,7 +1641,7 @@ function sayParts(parts, gap = 100, onStep = null){
       }
       const u = new SpeechSynthesisUtterance(parts[i++]);
       if(v){ u.voice = v; u.lang = v.lang; } else { u.lang = 'ne-NP'; }
-      u.rate = 0.75;
+      u.rate = rate;
       u.onend = () => setTimeout(next, gap);
       u.onerror = () => setTimeout(next, gap);
       speechSynthesis.speak(u);
@@ -2098,7 +2098,7 @@ $('#wrSay').addEventListener('click', () => {
   if(!idx.length) return;
   sayParts(idx.map(i => wr[i]), 0, k => {
     wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === idx[k]));
-  });
+  }, 1.1);
 });
 wrRender();
 window.addEventListener('resize', wrColW);
