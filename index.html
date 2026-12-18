@@ -317,7 +317,6 @@
   <div class="menu-row"><label for="soundSel">🔊 Sound</label>
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="ai-female">Hemkala (girl)</option><option value="ai-male">Sagar (boy)</option><option value="author">Author voice</option></select>
   </div>
-  <button id="boostBtn" class="menu-item"></button>
   <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
   <div class="menu-ver" id="buildInfo"></div>
 </nav>
@@ -1607,37 +1606,12 @@ function stopAllSound(){
   liveAudio.forEach(a => { try{ a.pause(); }catch(e){} });
   liveAudio.clear();
 }
-// boost: recorded voices can be made louder than the normal maximum (for a child holding the phone to the ear).
-// Off / Loud / Max. The sound is raised and then softly clipped (tanh), which makes it a lot louder without cracking.
-// The device (text-to-speech) voice cannot be boosted by a web page.
-const BOOST = [['Off', 1], ['Loud', 3], ['Max', 6]];
-let boostLevel = store.get('ne-boost', 0), boostCtx = null;
-function boostCurve(){
-  const n = 2048, c = new Float32Array(n);
-  for(let i = 0; i < n; i++){ const x = i * 2 / (n - 1) - 1; c[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }   // x is the boosted signal in -1..1
-  return c;
-}
-let boostShaper = null;
-function boostInput(level){          // a fresh gain for one clip, feeding the shared soft clipper
-  if(!boostCtx){
-    const C = window.AudioContext || window.webkitAudioContext; if(!C) return null;
-    boostCtx = new C(); boostShaper = boostCtx.createWaveShaper(); boostShaper.curve = boostCurve(); boostShaper.oversample = '4x';
-    boostShaper.connect(boostCtx.destination);
-  }
-  if(boostCtx.state === 'suspended') boostCtx.resume();
-  const g = boostCtx.createGain(); g.gain.value = BOOST[level][1] / 2.2;   // the curve takes the signal up another 2.2 times at its steep part
-  g.connect(boostShaper); return g;
-}
-// press and hold a Hear button: the sound is played at Max boost and stretched (slowed down without changing its pitch)
+// press and hold a Hear button: the sound is played again, stretched (slowed down without changing its pitch)
 let stretchUntil = 0;
 const STRETCH_RATE = 0.6;
 const stretching = () => Date.now() < stretchUntil;
 function makeAudio(src){
   const a = new Audio(src);
-  const level = stretching() ? BOOST.length - 1 : boostLevel;
-  if(level > 0 && location.protocol !== 'file:'){
-    try{ const g = boostInput(level); if(g) boostCtx.createMediaElementSource(a).connect(g); }catch(e){}
-  }
   if(stretching()){ a.preservesPitch = true; a.webkitPreservesPitch = true; a.playbackRate = STRETCH_RATE; }
   liveAudio.add(a);
   a.addEventListener('ended', () => liveAudio.delete(a));
@@ -2028,37 +2002,6 @@ setSoundBtns();
 
 // no copying: block the long-press / right-click menu, selection and text dragging everywhere on the page
 ['contextmenu','selectstart','dragstart','copy','cut'].forEach(t => document.addEventListener(t, e => { if(!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault(); }));
-
-function setBoostBtn(){ const b = $('#boostBtn'); b.textContent = '📢 Boost sound: ' + BOOST[boostLevel][0]; b.classList.toggle('on', boostLevel > 0); }
-setBoostBtn();
-$('#boostBtn').addEventListener('click', () => {
-  boostLevel = (boostLevel + 1) % BOOST.length; store.set('ne-boost', boostLevel); setBoostBtn();
-  say('अ');          // play a sound so the new level can be heard
-});
-
-// long press on any Hear button: plays it again loud and stretched
-(function(){
-  let timer = null, startX = 0, startY = 0, suppress = false;
-  const isHear = el => el && el.closest && el.closest('button[id$="Say"]');
-  document.addEventListener('pointerdown', e => {
-    const b = isHear(e.target); if(!b || !e.isPrimary) return;
-    startX = e.clientX; startY = e.clientY; suppress = false; stretchUntil = 0;   // a normal tap is never slowed
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      suppress = true;
-      b.classList.add('holding');
-      stretchUntil = Date.now() + 9000;
-      try{ navigator.vibrate && navigator.vibrate(25); }catch(_){}
-      b.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true}));   // plays it, now loud and slow
-      setTimeout(() => b.classList.remove('holding'), 600);
-    }, 450);
-  });
-  document.addEventListener('pointermove', e => { if(timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 14){ clearTimeout(timer); timer = null; } });
-  const end = () => { clearTimeout(timer); timer = null; };
-  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
-  // the tap that ends a long press must not play the sound a second time
-  document.addEventListener('click', e => { if(suppress && isHear(e.target) && e.isTrusted){ e.stopImmediatePropagation(); e.preventDefault(); suppress = false; } }, true);
-})();
 
 // ---------- tabs ----------
 // the header shows the name of the tab that is open
