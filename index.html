@@ -271,6 +271,7 @@
   nav .menu-item, nav button[data-tab] { flex:none; width:100%; text-align:left; padding:12px 16px; font-size:1.1rem; min-height:44px; border-radius:14px; }
   nav { flex-wrap:nowrap; height:100vh; height:100dvh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-bottom:28px; }   /* one column that scrolls when it is taller than the screen */
   .menu-h { flex:none; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--acc3); padding:12px 8px 2px; border-bottom:1px solid rgba(255,255,255,.12); margin-bottom:2px; }
+  button[id$="Say"].holding { background:var(--acc2); color:#fff; transform:scale(1.06); }
   .lvlBtn { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:124px; height:48px; padding-top:0; padding-bottom:0; box-sizing:border-box; vertical-align:middle; }   /* same size for Easy and Hard, so nothing moves */
   .lvlBtn svg { width:38px; height:22px; flex:none; }
   .lvlBtn span { display:inline-block; width:2.9em; text-align:left; }
@@ -1610,28 +1611,34 @@ function stopAllSound(){
 // Off / Loud / Max. The sound is raised and then softly clipped (tanh), which makes it a lot louder without cracking.
 // The device (text-to-speech) voice cannot be boosted by a web page.
 const BOOST = [['Off', 1], ['Loud', 3], ['Max', 6]];
-let boostLevel = store.get('ne-boost', 0), boostCtx = null, boostGain = null;
+let boostLevel = store.get('ne-boost', 0), boostCtx = null;
 function boostCurve(){
   const n = 2048, c = new Float32Array(n);
   for(let i = 0; i < n; i++){ const x = i * 2 / (n - 1) - 1; c[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }   // x is the boosted signal in -1..1
   return c;
 }
-function boostChain(){
+let boostShaper = null;
+function boostInput(level){          // a fresh gain for one clip, feeding the shared soft clipper
   if(!boostCtx){
     const C = window.AudioContext || window.webkitAudioContext; if(!C) return null;
-    boostCtx = new C(); boostGain = boostCtx.createGain();
-    const shaper = boostCtx.createWaveShaper(); shaper.curve = boostCurve(); shaper.oversample = '4x';
-    boostGain.connect(shaper); shaper.connect(boostCtx.destination);
+    boostCtx = new C(); boostShaper = boostCtx.createWaveShaper(); boostShaper.curve = boostCurve(); boostShaper.oversample = '4x';
+    boostShaper.connect(boostCtx.destination);
   }
-  boostGain.gain.value = BOOST[boostLevel][1] / 2.2;       // the curve takes the signal up another 2.2 times at its steep part
   if(boostCtx.state === 'suspended') boostCtx.resume();
-  return boostGain;
+  const g = boostCtx.createGain(); g.gain.value = BOOST[level][1] / 2.2;   // the curve takes the signal up another 2.2 times at its steep part
+  g.connect(boostShaper); return g;
 }
+// press and hold a Hear button: the sound is played at Max boost and stretched (slowed down without changing its pitch)
+let stretchUntil = 0;
+const STRETCH_RATE = 0.6;
+const stretching = () => Date.now() < stretchUntil;
 function makeAudio(src){
   const a = new Audio(src);
-  if(boostLevel > 0 && location.protocol !== 'file:'){
-    try{ const g = boostChain(); if(g) boostCtx.createMediaElementSource(a).connect(g); }catch(e){}
+  const level = stretching() ? BOOST.length - 1 : boostLevel;
+  if(level > 0 && location.protocol !== 'file:'){
+    try{ const g = boostInput(level); if(g) boostCtx.createMediaElementSource(a).connect(g); }catch(e){}
   }
+  if(stretching()){ a.preservesPitch = true; a.webkitPreservesPitch = true; a.playbackRate = STRETCH_RATE; }
   liveAudio.add(a);
   a.addEventListener('ended', () => liveAudio.delete(a));
   return a;
@@ -1655,7 +1662,7 @@ function speakDevice(text){
     const v = pickVoice(voices);
     if(!v) return;
     u.voice = v; u.lang = v.lang;
-    u.rate = 0.85;
+    u.rate = stretching() ? 0.5 : 0.85;
     speechSynthesis.speak(u);
   }catch(e){}
 }
@@ -1752,7 +1759,7 @@ function sayParts(parts, gap = 100, onStep = null, rate = 0.75, overlap = 0){
       }
       const u = new SpeechSynthesisUtterance(parts[i++]);
       if(v){ u.voice = v; u.lang = v.lang; } else { u.lang = 'ne-NP'; }
-      u.rate = rate;
+      u.rate = stretching() ? Math.min(rate, 0.5) : rate;
       u.onend = () => setTimeout(next, gap);
       u.onerror = () => setTimeout(next, gap);
       speechSynthesis.speak(u);
@@ -2026,9 +2033,32 @@ function setBoostBtn(){ const b = $('#boostBtn'); b.textContent = '📢 Boost so
 setBoostBtn();
 $('#boostBtn').addEventListener('click', () => {
   boostLevel = (boostLevel + 1) % BOOST.length; store.set('ne-boost', boostLevel); setBoostBtn();
-  if(boostGain) boostGain.gain.value = BOOST[boostLevel][1] / 2.2;
   say('अ');          // play a sound so the new level can be heard
 });
+
+// long press on any Hear button: plays it again loud and stretched
+(function(){
+  let timer = null, startX = 0, startY = 0, suppress = false;
+  const isHear = el => el && el.closest && el.closest('button[id$="Say"]');
+  document.addEventListener('pointerdown', e => {
+    const b = isHear(e.target); if(!b || !e.isPrimary) return;
+    startX = e.clientX; startY = e.clientY; suppress = false; stretchUntil = 0;   // a normal tap is never slowed
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      suppress = true;
+      b.classList.add('holding');
+      stretchUntil = Date.now() + 9000;
+      try{ navigator.vibrate && navigator.vibrate(25); }catch(_){}
+      b.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true}));   // plays it, now loud and slow
+      setTimeout(() => b.classList.remove('holding'), 600);
+    }, 450);
+  });
+  document.addEventListener('pointermove', e => { if(timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 14){ clearTimeout(timer); timer = null; } });
+  const end = () => { clearTimeout(timer); timer = null; };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  // the tap that ends a long press must not play the sound a second time
+  document.addEventListener('click', e => { if(suppress && isHear(e.target) && e.isTrusted){ e.stopImmediatePropagation(); e.preventDefault(); suppress = false; } }, true);
+})();
 
 // ---------- tabs ----------
 // the header shows the name of the tab that is open
