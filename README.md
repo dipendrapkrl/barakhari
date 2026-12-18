@@ -83,5 +83,5 @@ Run it again after adding words: existing clips are kept. Words the voice gets w
 ## Hold to hear slow and loud
 Press and hold any Hear button: the sound plays again slowed to 60% speed, with the pitch unchanged. A normal tap plays it as usual.
 
-## Easy and Hard
+## Easy and Hard (Quiz: Easy uses the plain consonants with the ordinary vowel signs, Hard uses only the advanced ones: क्ष त्र ज्ञ and the signs ृ ं ः. Both have 6 choices)
 Build Words, Balloon Pop, Catch the Letter, Letter Quiz, Word Ladder, Quiz and Trace Letters each have a speedometer button (green Easy, red Hard) next to Hear. Each page remembers its own level on the device.

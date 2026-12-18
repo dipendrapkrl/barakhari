@@ -2995,14 +2995,30 @@ let quizCur = null, qScore = 0, qTotal = 0, qLocked = false;
 let qEasy = store.get('ne-q-easy', true);          // easy: 3 choices; hard: 6
 setLvl($('#qLevel'), qEasy);
 $('#qLevel').addEventListener('click', () => { qEasy = !qEasy; store.set('ne-q-easy', qEasy); setLvl($('#qLevel'), qEasy); newQ(); });
+// easy: the 33 plain consonants with the ordinary vowel signs; hard: the advanced letters, which are the conjuncts
+// (क्ष त्र ज्ञ) and the signs ृ ं ः. Both ask with 6 choices.
+const Q_CONJ = ['क्ष', 'त्र', 'ज्ञ'], Q_ADV_SIGNS = [6, 11, 12];
+let qPools = null;
+function qPool(easy){
+  if(!qPools){
+    const easyP = [], hardP = [];
+    CONS.forEach(c => { if(!c.ch) return; MATRAS.forEach((m, mi) => {
+      const adv = Q_CONJ.includes(c.ch) || Q_ADV_SIGNS.includes(mi);
+      (adv ? hardP : easyP).push({c, m, f: c.ch + m[0]});
+    }); });
+    qPools = {easy: easyP, hard: hardP};
+  }
+  return easy ? qPools.easy : qPools.hard;
+}
 function newQ(){
   qLocked = false;
-  const c = rand(CONS), m = rand(MATRAS);
-  const correct = c.ch + m[0];
+  const pool = qPool(qEasy);
+  const pick = rand(pool), c = pick.c, m = pick.m;
+  const correct = pick.f;
   const opts = new Set([correct]);
   let guard = 0;
-  while(opts.size < (qEasy ? 3 : 6) && guard++ < 400){
-    const c2 = rand(CONS), m2 = rand(MATRAS), f = c2.ch + m2[0];
+  while(opts.size < 6 && guard++ < 600){
+    const f = rand(pool).f;
     if([...opts].every(o => !sameSound(o, f))) opts.add(f);
   }
   quizCur = { form: correct, roman: romanOf(c,m) };
