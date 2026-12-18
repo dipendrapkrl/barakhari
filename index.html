@@ -246,6 +246,7 @@
   nav { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:8px; padding:18px 14px; position:fixed; top:0; bottom:0; left:0; width:min(300px, 80vw); height:100vh; z-index:50; overflow-y:auto; background:var(--bg); box-shadow:6px 0 24px rgba(0,0,0,.35); border-radius:0 18px 18px 0; transform:translateX(-105%); visibility:hidden; transition:transform .3s ease, visibility .3s; }
   nav.open { transform:translateX(0); visibility:visible; }
   nav .menu-item, nav button[data-tab] { flex:none; width:100%; text-align:left; padding:12px 16px; font-size:1.1rem; min-height:44px; border-radius:14px; }
+  .menu-ver { font-size:.85rem; color:var(--muted); padding:6px 16px 2px; }
   .menu-row { display:flex; align-items:center; gap:10px; padding:4px 6px; }
   .menu-row label { font-size:1.1rem; }
   .menu-row select { font:inherit; font-size:1.05rem; padding:8px; border-radius:10px; flex:1; }
@@ -281,6 +282,7 @@
   <button data-tab="quiz">खेल · Quiz</button>
   <button data-tab="nums">संख्या · Numbers</button>
   <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
+  <div class="menu-ver" id="buildInfo"></div>
 </nav>
 <main>
   <section id="letters" class="show">
@@ -1895,6 +1897,14 @@ document.querySelectorAll('.soundBtn').forEach(b => b.addEventListener('click', 
   if(hear) hear.click();
 }));
 setSoundBtns();
+
+// deployment time: the deploy workflow replaces the placeholder with the UTC time; shown in Eastern time
+(function(){
+  const raw = '__BUILD_TIME__', el = document.getElementById('buildInfo');
+  const d = new Date(raw);
+  if(isNaN(d)){ el.textContent = 'Version: local copy (not deployed)'; return; }
+  el.textContent = 'Deployed: ' + d.toLocaleString('en-CA', {timeZone:'America/Toronto', year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true, timeZoneName:'short'});
+})();
 
 // ---------- tabs ----------
 // the header shows the name of the tab that is open
