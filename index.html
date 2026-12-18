@@ -1619,6 +1619,7 @@ function sayEnglish(text){
   }catch(e){}
 }
 function highlightSlot(k){ document.querySelectorAll('#wSlots .slot').forEach((s,j)=>s.classList.toggle('speaking', j===k)); }
+const PART_PAUSE = {' ':450, ',':450, '।':750, '!':750, '?':750};
 function sayParts(parts, gap = 100, onStep = null, rate = 0.75, overlap = 0){
   try{
     if(!('speechSynthesis' in window)) return;
@@ -1629,6 +1630,8 @@ function sayParts(parts, gap = 100, onStep = null, rate = 0.75, overlap = 0){
     const next = () => {
       if(i >= parts.length){ if(onStep) onStep(-1); return; }
       if(onStep) onStep(i);
+      // a space or punctuation mark is a silent pause (milliseconds)
+      if(PART_PAUSE[parts[i]] !== undefined){ const ms = PART_PAUSE[parts[i++]]; setTimeout(next, ms); return; }
       const clip = usesClips() ? clipFor(parts[i]) : null;
       if(clip){
         i++;
@@ -2101,10 +2104,9 @@ $('#wrClear').addEventListener('click', e => {
   wr = []; wrSave(); wrRender(); e.target.textContent = '🗑 Clear'; wrClearAsk = 0;
 });
 $('#wrSay').addEventListener('click', () => {
-  const idx = []; wr.forEach((t, i) => { if(t.trim() && !'।,!?'.includes(t)) idx.push(i); });
-  if(!idx.length) return;
-  sayParts(idx.map(i => wr[i]), 0, k => {
-    wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === idx[k]));
+  if(!wr.some(t => t.trim() && !'।,!?'.includes(t))) return;
+  sayParts(wr, 0, k => {
+    wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === k && n.dataset.ch.trim() !== '' && !'।,!?'.includes(n.dataset.ch)));
   }, 1.1, 0.14);
 });
 wrRender();
