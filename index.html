@@ -2533,7 +2533,7 @@ function trFit(){
   const rect = st.getBoundingClientRect();
   const rest = sec.getBoundingClientRect().bottom + window.scrollY - 10 + 24;   // where the page ends without the box, with a little room below
   const avail = window.innerHeight - rest;
-  const size = Math.max(200, Math.min(window.innerWidth * 0.86, 440, avail));
+  let size = Math.max(200, Math.min(window.innerWidth * 0.86, 440, avail));
   st.style.setProperty('--trSize', size + 'px');
   const over = document.documentElement.scrollHeight - window.innerHeight;   // anything still overflowing: shrink the box by that much
   if(over > 0 && size > 200) st.style.setProperty('--trSize', Math.max(200, size - over) + 'px');
