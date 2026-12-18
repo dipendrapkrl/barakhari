@@ -2096,7 +2096,7 @@ $('#wrClear').addEventListener('click', e => {
 $('#wrSay').addEventListener('click', () => {
   const idx = []; wr.forEach((t, i) => { if(t.trim() && !'।,!?'.includes(t)) idx.push(i); });
   if(!idx.length) return;
-  sayParts(idx.map(i => wr[i]), 250, k => {
+  sayParts(idx.map(i => wr[i]), 0, k => {
     wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === idx[k]));
   });
 });
