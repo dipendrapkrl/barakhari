@@ -55,7 +55,7 @@
   .numhead { margin:18px 0 8px; color:#e0603c; font-size:1.3rem; }
   /* full chart: themed like the rest of the page; the first row and first column stay in place while scrolling */
   /* free writing */
-  .chart-wrap.wr-chart { max-height:32vh; overflow:hidden; touch-action:none; }
+  .chart-wrap.wr-chart { max-height:32vh; overflow:auto; touch-action:pan-x pan-y; }
   .wr-nav { display:flex; gap:8px; justify-content:center; margin:6px 0; }
   .wr-nav button { min-width:64px; min-height:46px; font-size:1.3rem; }
   .wr-sym, .wr-t, .wr-end { touch-action:none; }
@@ -330,14 +330,14 @@
 
   <section id="writeTab">
     <div class="sound-bar"><button class="btn alt soundBtn"></button></div>
-    <p class="hint">Tap a letter to hear it. Drag a letter down into the white box. Use the arrows to move the chart.</p>
+    <p class="hint">Tap a letter to hear it. Touch and hold a letter, then drag it down into the white box. Swipe or use the arrows to move the chart.</p>
+    <div class="chart-wrap wr-chart" id="wrWrap"><table class="chart wr" id="wrChart"></table></div>
     <div class="wr-nav">
       <button class="btn alt" data-wrscroll="left" aria-label="Chart left">◀</button>
       <button class="btn alt" data-wrscroll="up" aria-label="Chart up">▲</button>
       <button class="btn alt" data-wrscroll="down" aria-label="Chart down">▼</button>
       <button class="btn alt" data-wrscroll="right" aria-label="Chart right">▶</button>
     </div>
-    <div class="chart-wrap wr-chart" id="wrWrap"><table class="chart wr" id="wrChart"></table></div>
     <div class="wr-syms" id="wrSyms"></div>
     <div class="wr-area" id="wrArea"></div>
     <div class="wr-bar">
@@ -2105,14 +2105,19 @@ function wrEnd(x, y, cancel){
   document.addEventListener('pointerdown', e => {
     const el = e.target.closest('#writeTab [data-ch]'); if(!el || !e.isPrimary) return;
     const i = el.dataset.i;
-    g = {ch:el.dataset.ch, from: i !== undefined ? +i : -1, sym: !!el.dataset.sym, id:e.pointerId, sx:e.clientX, sy:e.clientY, x:e.clientX, y:e.clientY, active:false, touch:e.pointerType !== 'mouse', moved:false};
+    const inChart = !!el.closest('#wrWrap');
+    g = {inChart, ch:el.dataset.ch, from: i !== undefined ? +i : -1, sym: !!el.dataset.sym, id:e.pointerId, sx:e.clientX, sy:e.clientY, x:e.clientX, y:e.clientY, active:false, touch:e.pointerType !== 'mouse', moved:false};
+  });
+  document.addEventListener('pointerdown', e => {
+    if(g && g.inChart && g.touch && g.id === e.pointerId) hold = setTimeout(start, 200);   // in the chart a quick swipe scrolls; a short hold picks the letter up
   });
   document.addEventListener('pointermove', e => {
     if(!g || e.pointerId !== g.id) return;
     g.x = e.clientX; g.y = e.clientY;
     const far = Math.hypot(g.x - g.sx, g.y - g.sy);
     if(!g.active){
-      if(far > 8) start();
+      if(g.inChart && g.touch){ if(far > 12){ clearTimeout(hold); g = null; } }   // finger moved first: let the chart scroll
+      else if(far > 8) start();
     }
     if(g && g.active) wrMove(g.x, g.y);
   });
