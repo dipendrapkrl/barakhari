@@ -2155,6 +2155,7 @@ $('#wrSave').addEventListener('click', e => {
   wrSaved = wrSaved.filter(x => JSON.stringify(x.t) !== key);      // no duplicates; moves it to the top
   wrSaved.unshift({id: Date.now(), t: wr.slice()});
   store.set('ne-write-saved', wrSaved); wrRenderSaved();
+  wr = []; wrSave(); wrRender();                                   // start fresh for the next sentence
   const b = e.currentTarget; b.textContent = '✓ Saved'; setTimeout(() => b.textContent = '💾 Save', 1200);
 });
 $('#wrSaved').addEventListener('click', e => {
