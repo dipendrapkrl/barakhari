@@ -2040,7 +2040,7 @@ function renderForms(){
   const c = CONS[baraIdx];
   $('#forms').innerHTML = MATRAS.map(m=>{
     const form = c.ch + m[0];
-    return `<button class="card" data-say="${form}"><span class="big">${form}</span><span class="rom">${romanOf(c,m)}</span></button>`;
+    return `<button class="card" data-say="${form}"><span class="big">${form}</span></button>`;
   }).join('');
   $('#forms').querySelectorAll('.card').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
 }
@@ -2779,7 +2779,7 @@ function renderBuilder(){
   const out = c.ch + m[0];
   $('#bRight').textContent = m[0]===''?'अ':'◌'+m[0];
   $('#bOut').textContent = out;
-  $('#bRom').textContent = `${c.ch} + ${m[0]===''?'अ':m[0]} = ${out}  ·  ${romanOf(c,m)}`;
+  $('#bRom').textContent = `${c.ch} + ${m[0]===''?'अ':m[0]} = ${out}`;
 }
 function buildPick(){
   renderBuilder();
