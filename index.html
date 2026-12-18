@@ -2009,7 +2009,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
 const FLAGGED = ['ऐ', 'औ'];
 function card(item){
   const ex = item.ex ? `<span class="ex">${item.em} ${item.ex}</span><span class="en">${item.en}</span>` : '';
-  return `<button class="card" data-say="${item.ch}" data-ex="${item.ex}">${FLAGGED.includes(item.ch) ? '<span class="flag">⚑</span>' : ''}<span class="big">${item.ch}</span><span class="rom">${item.r}</span>${ex}</button>`;
+  return `<button class="card" data-say="${item.ch}" data-ex="${item.ex}">${FLAGGED.includes(item.ch) ? '<span class="flag">⚑</span>' : ''}<span class="big">${item.ch}</span>${ex}</button>`;
 }
 $('#vowels').innerHTML = VOWELS.map(card).join('');
 $('#consonants').innerHTML = CONS.map(card).join('');
