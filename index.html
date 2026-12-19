@@ -2625,8 +2625,10 @@ function trTouchDots(a, b){
     let adv = false;
     while(trSi < trSD.length){
       const dots = trSD[trSi];
-      if(!near(dots[trDi])) break;
-      adv = true; trDi++;
+      // forgiving: touching one of the next 3 dots counts, so up to 2 dots in between may be missed
+      let hitJ = -1; for(let j = trDi; j <= trDi + 2 && j < dots.length; j++) if(near(dots[j])){ hitJ = j; break; }
+      if(hitJ < 0) break;
+      adv = true; trDi = hitJ + 1;
       if(trDi >= dots.length){
         trSi++; trDi = 0; trNeedLift = true;                      // each stroke ends when the finger is lifted
         try{ navigator.vibrate && navigator.vibrate(60); }catch(e){}
@@ -2761,7 +2763,14 @@ trInk.addEventListener('pointermove', e => {
   trTouchDots(trLast, p);
   trLast = p;
 });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => trInk.addEventListener(ev, e => { if(e.pointerId === trActiveId){ trDrawing = false; trActiveId = null; } }));
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => trInk.addEventListener(ev, e => { if(e.pointerId === trActiveId){
+  trDrawing = false; trActiveId = null;
+  // lifting with the last 1-2 dots missed still finishes the stroke
+  if(trStrokeMode && !trNeedLift && trSi < trSD.length && trDi > 0 && trSD[trSi].length - trDi <= 2){
+    trSi++; trDi = 0; try{ navigator.vibrate && navigator.vibrate(60); }catch(_){}
+    trDrawDots(); if(trSi >= trSD.length) trSucceed();
+  }
+} }));
 function trCheck(){
   if(!trCur || trDone) return;
   const N = 160;
