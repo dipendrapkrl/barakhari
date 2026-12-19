@@ -11,7 +11,7 @@ A simple, free web page that teaches Nepali letters (वर्णमाला) a
 - **बाह्रखरी · Barakhari:**
   - *Build a letter:* pick a consonant, then a vowel sign, and see the combined letter (for example क + ि = कि).
   - *Pick a consonant:* all 12 vowel signs for one consonant. Tap any form to hear it.
-  - *Full chart:* every consonant with every vowel sign in one table. Tap any box to hear it.
+  - *Full chart:* every consonant with every vowel sign in one table. Tap any box to hear it. Press and hold a box to hide the rest and see how it is made (consonant + vowel = letter); lift the finger to bring the chart back.
 - **शब्द · Build Words:** put the syllables of a word in order using puzzle tiles. Each word has a picture.
 - **🎤 Say the Letter:** the child says the letter out loud and the page checks it, using the browser's own speech recognition (Chrome, Edge or Safari, with the microphone allowed). Matching is tolerant of small differences.
 - **✨ अक्षर खेल · Letter Quiz:** listen to the sound and pick the matching letter. The sound repeats every 2 seconds until answered. Optional side mode shows which child's turn it is.

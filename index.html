@@ -98,6 +98,11 @@
   .wr-empty { color:var(--muted); font-size:.95rem; }
   .wr-bar { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
   .chart-wrap { overflow:auto; max-height:72vh; border-radius:14px; background:var(--card); box-shadow:0 3px 0 #0b0812; }
+  #chartFocus { position:fixed; z-index:50; background:var(--card); border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; pointer-events:none; }
+  #chartFocus[hidden] { display:none; }
+  #chartFocus .cf-row { display:flex; align-items:center; gap:3vw; font-size:min(15vw,5.5rem); line-height:1.2; }
+  #chartFocus .cf-c { color:var(--acc3); } #chartFocus .cf-v { color:var(--acc); } #chartFocus .cf-r { color:var(--ink); } #chartFocus .cf-op { color:var(--muted); font-size:.6em; }
+  #chartFocus .cf-note { color:var(--muted); font-size:1rem; } #chartFocus .cf-note b { color:var(--acc); font-size:1.4rem; }
   table.chart { border-collapse:separate; border-spacing:0; width:100%; min-width:900px; color:var(--ink); }
   table.chart th, table.chart td { border-right:1px solid rgba(255,255,255,.08); border-bottom:1px solid rgba(255,255,255,.08); text-align:center; padding:6px 4px; background:var(--card); }
   table.chart thead th { position:sticky; top:0; z-index:2; background:#322a48; }
@@ -2205,9 +2210,34 @@ $('#chart').innerHTML =
   '<thead><tr><th class="ch"></th>' + CHART_VOWELS.map(v=>`<th class="vh">${v.v}</th>`).join('') + '</tr></thead>' +
   '<tbody>' + CONS.filter(c=>c.ch).map(c =>
     `<tr><th class="ch">${c.ch}</th>` +
-    CHART_VOWELS.map(v => { const f = c.ch + MATRAS[v.m][0]; return `<td><button data-say="${f}">${f}</button></td>`; }).join('') +
+    CHART_VOWELS.map(v => { const f = c.ch + MATRAS[v.m][0]; return `<td><button data-say="${f}" data-c="${c.ch}" data-v="${v.v}" data-m="${MATRAS[v.m][0]}">${f}</button></td>`; }).join('') +
     '</tr>').join('') + '</tbody>';
 $('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()=>say(b.dataset.say)));
+
+// press and hold a chart letter: everything else is hidden and only its consonant + vowel are shown; lifting the finger brings the chart back
+(function(){
+  const wrap = $('#chart').parentElement, box = document.createElement('div');
+  box.id = 'chartFocus'; box.hidden = true; document.body.appendChild(box);
+  let timer = 0, held = false, sx = 0, sy = 0;
+  const show = b => {
+    const r = wrap.getBoundingClientRect();
+    box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    const mark = b.dataset.m;
+    box.innerHTML = `<div class="cf-row"><span class="cf-c">${b.dataset.c}</span><span class="cf-op">+</span><span class="cf-v">${b.dataset.v}</span><span class="cf-op">=</span><span class="cf-r">${b.dataset.say}</span></div>`
+      + (mark ? `<div class="cf-note">the sign for ${b.dataset.v} is <b>${mark}</b></div>` : '');
+    box.hidden = false; wrap.style.visibility = 'hidden'; held = true;
+    try{ navigator.vibrate && navigator.vibrate(30); }catch(_){}
+    say(b.dataset.say);
+  };
+  const hide = () => { clearTimeout(timer); box.hidden = true; wrap.style.visibility = ''; };
+  $('#chart').querySelectorAll('button').forEach(b => {
+    b.addEventListener('pointerdown', e => { held = false; sx = e.clientX; sy = e.clientY; clearTimeout(timer); timer = setTimeout(() => show(b), 400); });
+    b.addEventListener('pointermove', e => { if(!held && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(timer); });
+    b.addEventListener('click', e => { if(held){ e.stopImmediatePropagation(); e.preventDefault(); held = false; } }, true);
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { if(!box.hidden || timer) hide(); }));
+  window.addEventListener('scroll', () => clearTimeout(timer), true);
+})();
 
 
 // ---------- free writing: drag letters from the chart into the writing box ----------
