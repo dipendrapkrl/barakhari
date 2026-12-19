@@ -1870,20 +1870,30 @@ function spNewLetter(){
   $('#spMsg').textContent = '';
   $('#spMsg').className = 'msg';
 }
-// true when the heard text contains the current letter (as a whole word or its roman spelling)
-function spMatches(heard){
-  if(!spCur) return false;
-  const h = (heard || '').replace(/[\s.,!?।\-]/g, '');
-  const words = (heard || '').split(/[\s.,!?।\-]+/).filter(Boolean);
-  return h === spCur.ch || h === spCur.r || words.some(w => w === spCur.ch || w.toLowerCase() === spCur.r);
+// is what the microphone heard the current letter? The recogniser rarely returns a single clean letter, so this is forgiving:
+// the letter itself, its English spelling, a letter that sounds the same (इ/ई), or a short word that starts with the consonant
+// (a child saying "ka" often comes back as का, कि, कं ...). Long words never count.
+function spHeardOk(text){
+  if(!spCur || !text) return false;
+  const ch = spCur.ch, roman = (spCur.r || '').toLowerCase();
+  const isCons = CONS.includes(spCur) || CONS.some(c => c.ch === ch);
+  const words = text.split(/[\s.,!?।\-]+/).filter(Boolean);
+  const joined = text.replace(/[\s.,!?।\-]/g, '');
+  return [joined, ...words].some(w => {
+    if(w === ch || w.toLowerCase() === roman || (roman && w.toLowerCase().replace(/[^a-z]/g, '') === roman)) return true;
+    if(isCons && roman){ const lw = w.toLowerCase().replace(/[^a-z]/g, ''); if(lw === roman + 'a' || lw === roman + 'aa') return true; }   // "ka" for क
+    if(sameSound(w, ch)) return true;
+    if(isCons && [...w].length <= [...ch].length + 1 && (w.startsWith(ch) || sameSound(w.slice(0, ch.length), ch))) return true;   // का, कि, कं for क
+    if(ch === 'ज्ञ' && /^(ग्य|ज्ञ|ज्ञा)$/.test(w)) return true;
+    return false;
+  });
 }
-function spCheck(heard){
+function spMatches(heard, alts){ return [heard, ...(alts || [])].some(spHeardOk); }
+function spCheck(heard, alts){
   if(spLocked || !spCur) return;
   const clean = s => (s || '').replace(/[\s.,!?।\-]/g, '');
   const h = clean(heard);
-  // the recogniser often returns a whole sentence, so accept the letter when any spoken word matches it
-  const words = (heard || '').split(/[\s.,!?।\-]+/).filter(Boolean);
-  const ok = h === spCur.ch || h === spCur.r || words.some(w => w === spCur.ch || w.toLowerCase() === spCur.r);
+  const ok = spMatches(heard, alts);
   if(ok){
     spLocked = true;
     $('#spMsg').className = 'msg good';
@@ -1915,18 +1925,51 @@ function spSetup(d){
   if(!spDict){
     $('#spMic').disabled = true;
     $('#spMsg').className = 'msg bad';
-    $('#spMsg').textContent = 'Mic spelling works in Chrome on a computer or the desktop app. Use the Letter Quiz on this device.';
+    $('#spMsg').textContent = 'The microphone is not available in this browser. Use Chrome (or Safari) over the internet, or try the Letter Quiz.';
     return;
   }
-  spDict.onFinal(({text}) => { spListening = false; spCheck(text); });
+  spDict.onFinal(({text, alts}) => { spListening = false; spCheck(text, alts); });
   // the letter often shows up in the live guess before the final text, so accept it as soon as it matches
-  spDict.onPartial(({text}) => { if(spListening && spMatches(text)) spCheck(text); });
+  spDict.onPartial(({text, alts}) => { if(spListening && spMatches(text, alts)) spCheck(text, alts); });
+  if(spDict.onError) spDict.onError(code => {
+    spListening = false; $('#spState').textContent = '';
+    $('#spMsg').className = 'msg bad';
+    $('#spMsg').textContent = (code === 'not-allowed' || code === 'service-not-allowed') ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.'
+      : code === 'no-speech' ? 'I did not hear anything. Press the mic and say the letter.' : code === 'audio-capture' ? 'No microphone was found.' : code === 'network' ? 'The speech service needs the internet.' : 'Could not listen. Press the mic and try again.';
+  });
   spDict.onState(({state}) => {
     if(state === 'listening'){ $('#spState').textContent = '🎙️ Listening… say the letter'; }
     else { spListening = false; $('#spState').textContent = ''; }
   });
 }
-(window.claude && window.claude.use ? window.claude.use('dictation') : Promise.resolve(null)).then(spSetup, () => spSetup(null));
+// microphone: the browser's own speech recognition (Chrome, Edge, Safari), asking for Nepali and falling back to Hindi
+function makeWebSpeech(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR) return null;
+  const cb = {final: () => {}, partial: () => {}, state: () => {}, error: () => {}};
+  const langs = ['ne-NP', 'hi-IN']; let li = 0, rec = null;
+  const begin = () => {
+    rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
+    rec.onstart = () => cb.state({state: 'listening'});
+    rec.onend = () => cb.state({state: 'idle'});
+    rec.onerror = e => {
+      if(e.error === 'language-not-supported' && li < langs.length - 1){ li++; try{ begin(); }catch(_){} return; }
+      cb.state({state: 'idle'}); cb.error(e.error);
+    };
+    rec.onresult = e => {
+      for(let i = e.resultIndex; i < e.results.length; i++){
+        const r = e.results[i], alts = [...r].map(a => a.transcript);
+        (r.isFinal ? cb.final : cb.partial)({text: alts[0] || '', alts});
+      }
+    };
+    rec.start();
+  };
+  return {
+    onFinal: f => { cb.final = f; }, onPartial: f => { cb.partial = f; }, onState: f => { cb.state = f; }, onError: f => { cb.error = f; },
+    start: () => new Promise((res, rej) => { try{ stopAllSound(); begin(); res(); }catch(e){ rej(e); } }),
+  };
+}
+(window.claude && window.claude.use ? window.claude.use('dictation').catch(() => null) : Promise.resolve(null))
+  .then(d => d || makeWebSpeech()).then(spSetup, () => spSetup(makeWebSpeech()));
 $('#spMic').addEventListener('click', spStart);
 $('#spNext').addEventListener('click', spNewLetter);
 document.querySelector('[data-tab="spell"]').addEventListener('click', () => { if(!spCur) spNewLetter(); });
