@@ -3282,7 +3282,7 @@ function slLoop(now){
   SL.since += SL.speed * dt;
   if(SL.hold <= 0 && SL.queue.length && SL.since >= SL.gap){
     SL.obs.push(Object.assign({x: SL.W + 30, hit: false}, SL.queue.shift()));
-    SL.since = 0; SL.gap = SL.speed * (0.95 + Math.random() * 0.5) + 110;
+    SL.since = 0; SL.gap = SL.speed * (1.5 + Math.random() * 0.8) + 160;   // wide gaps: room to land, then jump again
   }
   for(const o of SL.obs){
     o.x -= SL.speed * dt;
