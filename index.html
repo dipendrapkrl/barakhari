@@ -3316,6 +3316,32 @@ function slWrong(o){
     SL.state = 'over'; $('#slMsg').className = 'msg bad'; $('#slMsg').textContent = `Answer: ${SL.q.v}`; slPrompt(true);
   }
 }
+// a little green dinosaur that carries the consonant on its belly (drawn with shapes, no image files)
+function slDino(g, x, y, S, letter, air, t){
+  const step = air || !t ? 0 : (Math.floor(t / 110) % 2), k = S / 50, X = v => x + v * k, Y = v => y + v * k;
+  g.save();
+  const body = '#4cc97a', dark = '#2f9e5b';
+  // tail and back spikes
+  g.fillStyle = body; g.beginPath(); g.moveTo(X(10), Y(22)); g.lineTo(X(-16), Y(34)); g.lineTo(X(8), Y(40)); g.closePath(); g.fill();
+  g.fillStyle = dark; for(let i = 0; i < 4; i++){ const sx = 8 + i * 8; g.beginPath(); g.moveTo(X(sx), Y(15 - (i === 1 || i === 2 ? 2 : 0))); g.lineTo(X(sx + 4), Y(7 - (i === 1 || i === 2 ? 2 : 0))); g.lineTo(X(sx + 8), Y(15 - (i === 1 || i === 2 ? 2 : 0))); g.closePath(); g.fill(); }
+  // legs (they swap while running)
+  g.fillStyle = dark;
+  g.beginPath(); g.roundRect(X(12), Y(38), 9 * k, (step ? 8 : 12) * k, 3 * k); g.fill();
+  g.beginPath(); g.roundRect(X(26), Y(38), 9 * k, (step ? 12 : 8) * k, 3 * k); g.fill();
+  // body, neck and head
+  g.fillStyle = body; g.beginPath(); g.ellipse(X(22), Y(27), 21 * k, 16 * k, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.roundRect(X(26), Y(-2), 28 * k, 22 * k, 9 * k); g.fill();
+  g.beginPath(); g.roundRect(X(28), Y(8), 14 * k, 16 * k, 5 * k); g.fill();
+  // eye, nostril, mouth, tiny arm
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(X(43), Y(6), 4.2 * k, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1b1630'; g.beginPath(); g.arc(X(44.2), Y(6.4), 2 * k, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = dark; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(X(54), Y(13)); g.lineTo(X(41), Y(14)); g.stroke();
+  g.beginPath(); g.moveTo(X(36), Y(28)); g.lineTo(X(43), Y(31)); g.stroke();
+  // the letter on a round badge on the belly
+  g.fillStyle = '#fffbe6'; g.beginPath(); g.arc(X(20), Y(27), 13.5 * k, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(22 * k)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter, X(20), Y(28));
+  g.restore();
+}
 function slDraw(){
   const cv = $('#slCanvas'), g = cv.getContext('2d'), W = SL.W, H = SL.H, G = SL.ground, px = W * 0.16, bw = 52;
   g.save(); g.clearRect(0, 0, W, H);
@@ -3329,7 +3355,7 @@ function slDraw(){
   for(const o of SL.obs){ g.fillStyle = '#fff'; g.beginPath(); g.roundRect(o.x, G - bw, bw, bw, 10); g.fill(); g.fillStyle = '#e4572e'; g.fillText(o.v, o.x + bw / 2, G - bw / 2 + 2); }
   // the runner is the consonant
   const ry = G - SL.y - SL.size, sq = SL.y > 0 ? 1 : 1 + Math.sin(performance.now() / 70) * 0.03;
-  if(SL.q){ g.fillStyle = '#ffb627'; g.beginPath(); g.roundRect(px, ry, SL.size, SL.size * sq, 12); g.fill(); g.fillStyle = '#1b1630'; g.font = '700 32px system-ui, sans-serif'; g.fillText(SL.q.c, px + SL.size / 2, ry + SL.size / 2 + 2); }
+  if(SL.q) slDino(g, px, ry, SL.size, SL.q.c, SL.y > 0, SL.state === 'run' ? performance.now() : 0);
   // lives and level
   g.font = '700 18px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Level ' + SL.level, 12, 20);
   g.textAlign = 'right'; g.fillStyle = '#ff6b6b'; g.fillText('♥'.repeat(Math.max(0, SL.lives)) + '♡'.repeat(Math.max(0, 3 - SL.lives)), W - 12, 20);
