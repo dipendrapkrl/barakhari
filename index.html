@@ -502,7 +502,7 @@
   <section id="split">
     <div class="panel">
       <div class="prompt eq" id="slPrompt"></div>
-      <div><button class="btn alt" id="slSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="slLevel"></button></div>
+      <div><button class="btn alt" id="slSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="slLevel"></button> <button class="btn alt" id="slPause">⏸ Pause</button></div>
       <div class="msg" id="slMsg"></div>
       <canvas id="slCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#1b1630;touch-action:none"></canvas>
       <div class="hint" id="slScore"></div>
@@ -3223,6 +3223,7 @@ $('#qSay').addEventListener('click', ()=>{ if(quizCur) say(quizCur.form); });
 let slEasy = store.get('ne-sl-easy', true), slBest = store.get('ne-sl-best', 0);
 setLvl($('#slLevel'), slEasy);
 $('#slLevel').addEventListener('click', () => { slEasy = !slEasy; store.set('ne-sl-easy', slEasy); setLvl($('#slLevel'), slEasy); slReset(); });
+function slPauseUI(){ const b = $('#slPause'); b.style.display = slEasy ? '' : 'none'; b.textContent = SL.state === 'paused' ? '▶ Resume' : '⏸ Pause'; }
 const SL = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, ground: 200, size: 50, y: 0, vy: 0, level: 1, lives: 3, score: 0, speed: 160, obs: [], queue: [], since: 0, gap: 0, q: null, hold: 0, shake: 0, flash: 0, pop: null, ofs: 0};
 const SL_FLY = 64;     // how high above the ground the flying vowels are
 // jump: Hard is about 0.85 s in the air and 140 px high; Easy floats longer (1 s, 160 px)
@@ -3261,22 +3262,29 @@ function slWave(){
 function slReset(){
   cancelAnimationFrame(SL.raf); SL.raf = 0;
   Object.assign(SL, {state: 'idle', y: 0, vy: 0, level: 1, lives: 3, score: 0, obs: [], queue: [], hold: 0, shake: 0, flash: 0, pop: null, speed: slEasy ? 130 : 170});
-  SL.q = null; slPrompt(false); $('#slMsg').textContent = '';
+  SL.q = null; SL.nextIn = 0; slPrompt(false); $('#slMsg').textContent = ''; slPauseUI();
   $('#slScore').textContent = `Best: ${slBest}`;
   slSize(); slDraw();
 }
 function slStart(){
-  Object.assign(SL, {state: 'run', y: 0, vy: 0, level: 1, lives: 3, score: 0, obs: [], queue: [], hold: 0.4, shake: 0, flash: 0, pop: null, speed: slEasy ? 130 : 170, last: performance.now()});
-  slQuestion(); slWave(); $('#slMsg').textContent = '';
+  Object.assign(SL, {state: 'run', nextIn: 0, y: 0, vy: 0, level: 1, lives: 3, score: 0, obs: [], queue: [], hold: 0.4, shake: 0, flash: 0, pop: null, speed: slEasy ? 130 : 170, last: performance.now()});
+  slQuestion(); slWave(); $('#slMsg').textContent = ''; slPauseUI();
   say(SL.q.f);
   cancelAnimationFrame(SL.raf); SL.raf = requestAnimationFrame(slLoop);
 }
+function slPause(){
+  if(SL.state === 'run'){ if(!slEasy) return; SL.state = 'paused'; cancelAnimationFrame(SL.raf); try{ stopAllSound(); }catch(_){} slDraw(); }
+  else if(SL.state === 'paused'){ SL.state = 'run'; SL.last = performance.now(); SL.raf = requestAnimationFrame(slLoop); }
+  slPauseUI();
+}
+$('#slPause').addEventListener('click', slPause);
 function slJump(){
+  if(SL.state === 'paused'){ slPause(); return; }
   if(SL.state === 'idle' || SL.state === 'over'){ slStart(); return; }
   if(SL.y <= 0.5){ SL.vy = slV0(); SL.lastJump = performance.now(); try{ navigator.vibrate && navigator.vibrate(8); }catch(_){} }
   else SL.buf = performance.now();      // pressed a moment too early: jump again as soon as it lands
 }
-function slStop(){ if(SL.state === 'run') slReset(); }
+function slStop(){ if(SL.state === 'run' || SL.state === 'paused') slReset(); }
 function slLoop(now){
   if(SL.state !== 'run') return;
   const dt = Math.min(0.033, (now - SL.last) / 1000); SL.last = now;
@@ -3286,6 +3294,7 @@ function slLoop(now){
   if(wasAir && SL.y === 0 && now - (SL.buf || 0) < 150){ SL.vy = slV0(); SL.lastJump = now; SL.buf = 0; }
   const px = SL.W * 0.16, bw = 52;
   if(SL.hold > 0) SL.hold -= dt;
+  if(SL.nextIn > 0){ SL.nextIn -= dt; if(SL.nextIn <= 0){ slQuestion(); slWave(); $('#slMsg').textContent = ''; } }
   // spawn the next vowel of the wave once the last one is far enough ahead
   SL.since += SL.speed * dt;
   if(SL.hold <= 0 && SL.queue.length && SL.since >= SL.gap){
@@ -3320,7 +3329,7 @@ function slRight(o){
   $('#slMsg').className = 'msg good'; $('#slMsg').textContent = 'शाबास! Level ' + SL.level;
   if(SL.score > slBest){ slBest = SL.score; store.set('ne-sl-best', slBest); }
   SL.obs = []; SL.queue = []; SL.hold = 1.5;
-  setTimeout(() => { if(SL.state === 'run'){ slQuestion(); slWave(); $('#slMsg').textContent = ''; } }, 1400);
+  SL.nextIn = 1.4;      // counted in the game loop, so pausing holds it too
 }
 function slWrong(o){
   SL.lives--; SL.shake = 0.3; SL.flash = 0.3; slBeep(220, 90, 0.25, 0.12);
@@ -3384,7 +3393,8 @@ function slDraw(){
   if(SL.pop){ const a = Math.max(0, 1 - SL.pop.t / 1.2); g.globalAlpha = a; g.fillStyle = '#7cf0a8'; g.font = '700 56px system-ui, sans-serif'; g.fillText(SL.pop.text, W / 2, 70 - SL.pop.t * 25); g.globalAlpha = 1; }
   if(SL.state !== 'run'){
     g.fillStyle = 'rgba(20,14,40,.72)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
-    if(SL.state === 'over'){ g.fillText('Game over', W / 2, H / 2 - 38); g.font = '600 18px system-ui, sans-serif'; g.fillText(`Score ${SL.score} · Best ${slBest}`, W / 2, H / 2 - 8); g.fillText('Tap to play again', W / 2, H / 2 + 24); }
+    if(SL.state === 'paused'){ g.fillText('Paused', W / 2, H / 2 - 10); g.font = '600 18px system-ui, sans-serif'; g.fillText('Tap to continue', W / 2, H / 2 + 22); }
+    else if(SL.state === 'over'){ g.fillText('Game over', W / 2, H / 2 - 38); g.font = '600 18px system-ui, sans-serif'; g.fillText(`Score ${SL.score} · Best ${slBest}`, W / 2, H / 2 - 8); g.fillText('Tap to play again', W / 2, H / 2 + 24); }
     else { g.fillText('Tap to start', W / 2, H / 2 - 30); g.font = '600 16px system-ui, sans-serif'; g.fillText('Tap = jump over the wrong vowel', W / 2, H / 2 + 2); g.fillText('Run into the right one', W / 2, H / 2 + 26); if(!slEasy) g.fillText('Hard: some vowels fly. Jump up to touch the right one,', W / 2, H / 2 + 56), g.fillText('stay low to pass under the wrong ones', W / 2, H / 2 + 78); }
   }
   g.restore();
@@ -3395,7 +3405,7 @@ $('#split').addEventListener('pointerdown', e => { if(e.target.closest('button')
 document.addEventListener('keydown', e => { if((e.code === 'Space' || e.code === 'ArrowUp') && $('#split').classList.contains('show')){ e.preventDefault(); slJump(); } });
 $('#slSay').addEventListener('click', () => { if(SL.q) say(SL.q.f); });
 window.addEventListener('resize', () => { if($('#split').classList.contains('show')){ slSize(); slDraw(); } });
-document.addEventListener('visibilitychange', () => { if(document.hidden) slStop(); });
+document.addEventListener('visibilitychange', () => { if(document.hidden){ if(SL.state === 'run' && slEasy) slPause(); else slStop(); } });
 
 // reopen the tab that was open before the page was refreshed (quietly: no sound until a button is tapped)
 (function(){
