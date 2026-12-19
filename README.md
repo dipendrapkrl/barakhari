@@ -13,7 +13,7 @@ A simple, free web page that teaches Nepali letters (वर्णमाला) a
   - *Pick a consonant:* all 12 vowel signs for one consonant. Tap any form to hear it.
   - *Full chart:* every consonant with every vowel sign in one table. Tap any box to hear it.
 - **शब्द · Build Words:** put the syllables of a word in order using puzzle tiles. Each word has a picture.
-- **🎤 Say the Letter:** the child says the letter out loud and the page checks it. Matching is tolerant of small differences.
+- **🎤 Say the Letter:** the child says the letter out loud and the page checks it, using the browser's own speech recognition (Chrome, Edge or Safari, with the microphone allowed). Matching is tolerant of small differences.
 - **✨ अक्षर खेल · Letter Quiz:** listen to the sound and pick the matching letter. The sound repeats every 2 seconds until answered. Optional side mode shows which child's turn it is.
 - **✍️ स्वतन्त्र लेखन · Free Writing:** a barakhari chart (5 columns wide, sticky headings) plus a writing box. Drag a letter into the box (swipe or use the arrow buttons to move the chart) to build words and sentences. A row of । , ! ? and space helps with punctuation. Letters in the box can be moved, dragged out to delete, or read aloud. Sentences can be saved to a list underneath, read again, loaded back to edit, or deleted. Everything is kept on the device.
 - **✏️ अक्षर लेख्ने · Trace Letters:** trace each letter with a finger. The child follows numbered strokes and dots in the correct order and direction, with a short vibration on each dot (on phones that support it). *Show me* demonstrates the strokes. One finger only, and palm touches are ignored.
