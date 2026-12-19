@@ -86,3 +86,6 @@ Press and hold any Hear button: the sound plays again slowed to 60% speed, with 
 
 ## Easy and Hard (Quiz: Easy uses the plain consonants with the ordinary vowel signs, Hard uses only the advanced ones: क्ष त्र ज्ञ and the signs ृ ं ः. Both have 6 choices)
 Build Words, Balloon Pop, Catch the Letter, Letter Quiz, Word Ladder, Quiz and Trace Letters each have a speedometer button (green Easy, red Hard) next to Hear. Each page remembers its own level on the device.
+
+## Players
+The menu starts with three players (🦖 🦄 🚀). Tap one to switch; the page reloads with that player's own stars, best score, saved sentences and Easy/Hard choices. Player 1 keeps everything saved before players existed. Use ✏️ Rename this player in the menu to change a name. Sound, voice and the open tab are shared.

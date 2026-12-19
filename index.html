@@ -309,6 +309,8 @@
 </header>
 <div class="msg" id="voiceNote" style="text-align:center"></div>
 <nav id="mainNav">
+  <div class="menu-h">Player · खेलाडी</div>
+  <div class="menu-row" id="profileRow" style="flex-wrap:wrap"></div>
   <div class="menu-h">Learn · सिक्ने</div>
   <button data-tab="letters" class="active">अक्षर · Letters</button>
   <button data-tab="bara">बाह्रखरी · Barakhari</button>
@@ -331,6 +333,7 @@
   <div class="menu-row"><label for="soundSel">🔊 Sound</label>
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="ai-female">Hemkala (girl)</option><option value="ai-male">Sagar (boy)</option><option value="author">Author voice</option></select>
   </div>
+  <button id="renameBtn" class="menu-item">✏️ Rename this player</button>
   <button id="installBtn" class="menu-item">📲 Install app</button>
   <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
   <div class="menu-ver" id="buildInfo"></div>
@@ -1515,13 +1518,26 @@ WORDS = WORDS.filter(w => w.s.length <= 4 && !w.s.some(x => x.includes('्')));
 const $ = s => document.querySelector(s);
 const rand = a => a[Math.floor(Math.random()*a.length)];
 const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b; };
+// three players: stars, best scores, saved sentences and the Easy/Hard choices are kept separately for each.
+// Player 1 keeps the plain keys (so anything saved before players existed stays with player 1); players 2 and 3 use key@p2 / key@p3.
+const PROFILE_DEFAULTS = [{id: 'p1', name: 'Player 1', icon: '🦖'}, {id: 'p2', name: 'Player 2', icon: '🦄'}, {id: 'p3', name: 'Player 3', icon: '🚀'}];
+const PER_PROFILE = new Set(['ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner']);
+let PROFILES = PROFILE_DEFAULTS, PID = 'p1';
+try{
+  const saved = JSON.parse(localStorage.getItem('ne-profiles') || 'null');
+  if(Array.isArray(saved) && saved.length === 3) PROFILES = PROFILE_DEFAULTS.map((d, i) => ({...d, name: String(saved[i].name || d.name).slice(0, 14)}));
+  const id = JSON.parse(localStorage.getItem('ne-profile') || '"p1"'); if(PROFILES.some(p => p.id === id)) PID = id;
+}catch(e){}
+const pKey = k => (PID !== 'p1' && PER_PROFILE.has(k)) ? k + '@' + PID : k;
 const store = {
-  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
-  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  get(k,d){ try{ const v=localStorage.getItem(pKey(k)); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(pKey(k),JSON.stringify(v)); }catch(e){} }
 };
+const curProfile = () => PROFILES.find(p => p.id === PID);
 let stars = store.get('ne-stars', 0);
-$('#stars').textContent = '⭐ ' + stars;
-function addStar(){ stars++; store.set('ne-stars', stars); $('#stars').textContent = '⭐ ' + stars; }
+const showStars = () => { $('#stars').textContent = curProfile().icon + ' ⭐ ' + stars; };
+showStars();
+function addStar(){ stars++; store.set('ne-stars', stars); showStars(); }
 
 // your recorded letter sounds (audio/01.mp3 ... audio/49.mp3); letters without a clip use the device voice
 const LETTER_AUDIO = {
@@ -2057,6 +2073,25 @@ function applySide(){
   $('#lqTurnBtn').textContent = lqSideOn ? 'Side mode: On' : 'Side mode: Off';
 }
 applySide();
+
+
+// players: tap one to switch (the page reloads with that player's stars, scores and sentences)
+function renderProfiles(){
+  $('#profileRow').innerHTML = PROFILES.map(p => `<button class="menu-item${p.id === PID ? ' on' : ''}" data-pid="${p.id}" style="width:auto;flex:1 1 30%;text-align:center;padding:10px 6px">${p.icon}<br><small>${p.name}</small></button>`).join('');
+  $('#profileRow').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if(b.dataset.pid === PID) return;
+    try{ localStorage.setItem('ne-profile', JSON.stringify(b.dataset.pid)); }catch(e){}
+    location.reload();
+  }));
+}
+renderProfiles();
+$('#renameBtn').addEventListener('click', () => {
+  const n = prompt('Name for ' + curProfile().icon + ' (up to 14 letters):', curProfile().name);
+  if(n === null || !n.trim()) return;
+  curProfile().name = n.trim().slice(0, 14);
+  try{ localStorage.setItem('ne-profiles', JSON.stringify(PROFILES.map(p => ({id: p.id, name: p.name})))); }catch(e){}
+  renderProfiles();
+});
 
 // install as an app: use Chrome's own prompt when it offers one, otherwise say where the browser keeps the option
 let installEvt = null;
