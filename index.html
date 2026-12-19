@@ -3227,7 +3227,7 @@ $('#qSay').addEventListener('click', ()=>{ if(quizCur) say(quizCur.form); });
 let slEasy = store.get('ne-sl-easy', true), slBest = store.get('ne-sl-best', 0);
 setLvl($('#slLevel'), slEasy);
 $('#slLevel').addEventListener('click', () => { slEasy = !slEasy; store.set('ne-sl-easy', slEasy); setLvl($('#slLevel'), slEasy); slReset(); });
-function slPauseUI(){ const b = $('#slPause'); b.style.display = slEasy ? '' : 'none'; b.textContent = SL.state === 'paused' ? '▶ Resume' : '⏸ Pause'; }
+function slPauseUI(){ const b = $('#slPause'); b.style.display = SL.state === 'paused' ? '' : 'none'; b.textContent = '▶ Resume'; }       // only shown while paused (double-tap pauses)
 const SL = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, ground: 200, size: 50, y: 0, vy: 0, level: 1, lives: 3, score: 0, speed: 160, obs: [], queue: [], since: 0, gap: 0, q: null, hold: 0, shake: 0, flash: 0, pop: null, ofs: 0};
 const SL_FLY = 64;     // how high above the ground the flying vowels are
 // jump: Hard is about 0.85 s in the air and 140 px high; Easy floats longer (1 s, 160 px)
