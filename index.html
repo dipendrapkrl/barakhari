@@ -3289,7 +3289,8 @@ function slLoop(now){
   const dt = Math.min(0.033, (now - SL.last) / 1000); SL.last = now;
   SL.ofs = (SL.ofs + SL.speed * dt) % 40;
   const wasAir = SL.y > 0;
-  SL.vy -= slG() * dt; SL.y = Math.max(0, SL.y + SL.vy * dt); if(SL.y === 0 && SL.vy < 0) SL.vy = 0;
+  SL.vy -= slG() * ((SL.held && SL.vy > 0) ? 0.8 : 1) * dt;      // holding the tap while rising makes the jump a bit higher and longer
+  SL.y = Math.max(0, SL.y + SL.vy * dt); if(SL.y === 0 && SL.vy < 0) SL.vy = 0;
   if(wasAir && SL.y === 0 && now - (SL.buf || 0) < 150){ SL.vy = slV0(); SL.lastJump = now; SL.buf = 0; }
   const px = SL.W * 0.16, bw = 52;
   if(SL.hold > 0) SL.hold -= dt;
@@ -3411,8 +3412,9 @@ function slDraw(){
 }
 // a tap anywhere on the game screen (not on a button) jumps
 let slLastTap = 0;
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { SL.held = false; }));
 $('#split').addEventListener('pointerdown', e => {
-  if(e.target.closest('button')) return; e.preventDefault();
+  if(e.target.closest('button')) return; e.preventDefault(); SL.held = true;
   const t = performance.now();
   if(t - slLastTap < 300 && SL.state === 'run'){ slLastTap = 0; slPause(); return; }     // double tap pauses; a tap on the paused game resumes
   slLastTap = SL.state === 'run' ? t : 0; slJump();      // the tap that resumes can't start a double tap
