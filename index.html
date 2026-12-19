@@ -315,6 +315,7 @@
   <div class="menu-row"><label for="soundSel">🔊 Sound</label>
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="ai-female">Hemkala (girl)</option><option value="ai-male">Sagar (boy)</option><option value="author">Author voice</option></select>
   </div>
+  <button id="installBtn" class="menu-item">📲 Install app</button>
   <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
   <div class="menu-ver" id="buildInfo"></div>
 </nav>
@@ -2030,6 +2031,18 @@ function applySide(){
   $('#lqTurnBtn').textContent = lqSideOn ? 'Side mode: On' : 'Side mode: Off';
 }
 applySide();
+
+// install as an app: use Chrome's own prompt when it offers one, otherwise say where the browser keeps the option
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => { installEvt = null; $('#installBtn').style.display = 'none'; });
+if(matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('#installBtn').style.display = 'none';
+$('#installBtn').addEventListener('click', async () => {
+  if(installEvt){ installEvt.prompt(); try{ await installEvt.userChoice; }catch(_){} installEvt = null; return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  alert(ios ? 'To install: tap the Share button, then "Add to Home Screen".'
+    : 'To install: open the browser menu (the three dots) and choose "Install app" or "Add to Home screen". If you do not see it, the app may already be installed, or open this page in Chrome.');
+});
 
 // clear the saved copies of the page and sounds, then reload (stars and settings are kept)
 document.getElementById('clearBtn').addEventListener('click', async () => {
