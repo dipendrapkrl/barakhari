@@ -130,6 +130,7 @@
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
   #split { touch-action:none; }
+  #slPrompt { min-height:74px; }
   .prompt.eq { display:flex; justify-content:center; align-items:center; gap:2.5vw; font-size:min(14vw,4.2rem); flex-wrap:nowrap; }
   .prompt.eq .op { color:var(--muted); font-size:.6em; }
   .prompt.eq .c { color:var(--acc3); } .prompt.eq .r { color:var(--ink); }
@@ -502,9 +503,12 @@
   <section id="split">
     <div class="panel">
       <div class="prompt eq" id="slPrompt"></div>
-      <div><button class="btn alt" id="slSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="slLevel"></button> <button class="btn alt" id="slPause">⏸ Pause</button></div>
+      <div><button class="btn alt" id="slSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="slLevel"></button></div>
       <div class="msg" id="slMsg"></div>
-      <canvas id="slCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#1b1630;touch-action:none"></canvas>
+      <div style="position:relative">
+        <canvas id="slCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#1b1630;touch-action:none"></canvas>
+        <button class="btn alt" id="slPause" style="position:absolute;top:8px;left:50%;transform:translateX(-50%);padding:6px 14px;font-size:.95rem;opacity:.9">⏸ Pause</button>
+      </div>
       <div class="hint" id="slScore"></div>
     </div>
   </section>
