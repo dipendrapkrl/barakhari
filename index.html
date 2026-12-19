@@ -3224,6 +3224,7 @@ let slEasy = store.get('ne-sl-easy', true), slBest = store.get('ne-sl-best', 0);
 setLvl($('#slLevel'), slEasy);
 $('#slLevel').addEventListener('click', () => { slEasy = !slEasy; store.set('ne-sl-easy', slEasy); setLvl($('#slLevel'), slEasy); slReset(); });
 const SL = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, ground: 200, size: 50, y: 0, vy: 0, level: 1, lives: 3, score: 0, speed: 160, obs: [], queue: [], since: 0, gap: 0, q: null, hold: 0, shake: 0, flash: 0, pop: null, ofs: 0};
+const SL_FLY = 64;     // how high above the ground the flying vowels are
 const SL_G = 1550, SL_V0 = 659;     // gravity and jump speed: about 0.85 s in the air, 140 px high
 function slBeep(f1, f2, dur, vol){
   try{ popCtx = popCtx || new (window.AudioContext || window.webkitAudioContext)(); const c = popCtx; if(c.state === 'suspended') c.resume();
@@ -3284,12 +3285,14 @@ function slLoop(now){
   // spawn the next vowel of the wave once the last one is far enough ahead
   SL.since += SL.speed * dt;
   if(SL.hold <= 0 && SL.queue.length && SL.since >= SL.gap){
-    SL.obs.push(Object.assign({x: SL.W + 30, hit: false}, SL.queue.shift()));
+    SL.obs.push(Object.assign({x: SL.W + 30, hit: false, fly: !slEasy && Math.random() < 0.45}, SL.queue.shift()));   // Hard: some vowels fly
     SL.since = 0; SL.gap = SL.speed * (1.5 + Math.random() * 0.8) + 160;   // wide gaps: room to land, then jump again
   }
   for(const o of SL.obs){
     o.x -= SL.speed * dt;
-    if(!o.hit && o.x < px + SL.size - 12 && o.x + bw - 12 > px + 12 && SL.y < bw - 14){           // touching the runner
+    // a flying vowel is hit by jumping up into it (the runner passes underneath on the ground); a ground vowel is hit by not jumping over it
+    const vert = o.fly ? (SL.y + SL.size - 6 > SL_FLY + 8 && SL.y < SL_FLY + bw - 8) : SL.y < bw - 14;
+    if(!o.hit && o.x < px + SL.size - 12 && o.x + bw - 12 > px + 12 && vert){           // touching the runner
       o.hit = true;
       if(o.correct) slRight(o); else slWrong(o);
     }
@@ -3355,7 +3358,15 @@ function slDraw(){
   g.textAlign = 'center'; g.textBaseline = 'middle';
   // vowels coming at the runner
   g.font = '700 30px system-ui, sans-serif';
-  for(const o of SL.obs){ g.fillStyle = '#fff'; g.beginPath(); g.roundRect(o.x, G - bw, bw, bw, 10); g.fill(); g.fillStyle = '#e4572e'; g.fillText(o.v, o.x + bw / 2, G - bw / 2 + 2); }
+  for(const o of SL.obs){
+    const oy = G - bw - (o.fly ? SL_FLY : 0);
+    if(o.fly){      // little wings
+      const flap = Math.sin(performance.now() / 90) * 6; g.fillStyle = '#9bd0ff';
+      g.beginPath(); g.moveTo(o.x + 4, oy + 14); g.lineTo(o.x - 16, oy + 2 + flap); g.lineTo(o.x - 8, oy + 26); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(o.x + bw - 4, oy + 14); g.lineTo(o.x + bw + 16, oy + 2 + flap); g.lineTo(o.x + bw + 8, oy + 26); g.closePath(); g.fill();
+    }
+    g.fillStyle = o.fly ? '#eaf5ff' : '#fff'; g.beginPath(); g.roundRect(o.x, oy, bw, bw, 10); g.fill(); g.fillStyle = '#e4572e'; g.fillText(o.v, o.x + bw / 2, oy + bw / 2 + 2);
+  }
   // the runner is the consonant
   const ry = G - SL.y - SL.size, sq = SL.y > 0 ? 1 : 1 + Math.sin(performance.now() / 70) * 0.03;
   if(SL.q) slDino(g, px, ry, SL.size, SL.q.c, SL.y > 0, SL.state === 'run' ? performance.now() : 0);
@@ -3367,7 +3378,7 @@ function slDraw(){
   if(SL.state !== 'run'){
     g.fillStyle = 'rgba(20,14,40,.72)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
     if(SL.state === 'over'){ g.fillText('Game over', W / 2, H / 2 - 38); g.font = '600 18px system-ui, sans-serif'; g.fillText(`Score ${SL.score} · Best ${slBest}`, W / 2, H / 2 - 8); g.fillText('Tap to play again', W / 2, H / 2 + 24); }
-    else { g.fillText('Tap to start', W / 2, H / 2 - 30); g.font = '600 16px system-ui, sans-serif'; g.fillText('Tap = jump over the wrong vowel', W / 2, H / 2 + 2); g.fillText('Run into the right one', W / 2, H / 2 + 26); }
+    else { g.fillText('Tap to start', W / 2, H / 2 - 30); g.font = '600 16px system-ui, sans-serif'; g.fillText('Tap = jump over the wrong vowel', W / 2, H / 2 + 2); g.fillText('Run into the right one', W / 2, H / 2 + 26); if(!slEasy) g.fillText('Hard: some vowels fly. Jump up to touch the right one,', W / 2, H / 2 + 56), g.fillText('stay low to pass under the wrong ones', W / 2, H / 2 + 78); }
   }
   g.restore();
   $('#slScore').textContent = `Score: ${SL.score} · Best: ${slBest}`;
