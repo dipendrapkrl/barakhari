@@ -3229,8 +3229,8 @@ $('#slLevel').addEventListener('click', () => { slEasy = !slEasy; store.set('ne-
 function slPauseUI(){}      // no pause button: double-tap pauses, a tap resumes
 const SL = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, ground: 200, size: 50, y: 0, vy: 0, level: 1, lives: 3, score: 0, speed: 160, obs: [], queue: [], since: 0, gap: 0, q: null, hold: 0, shake: 0, flash: 0, pop: null, ofs: 0};
 const SL_FLY = 64;     // how high above the ground the flying vowels are
-// jump: Hard is about 0.85 s in the air and 140 px high; Easy floats longer (1 s, 160 px)
-const slG = () => slEasy ? 1280 : 1550, slV0 = () => slEasy ? 640 : 659;
+// jump: 1 s in the air, 160 px high (the same in Easy and Hard)
+const slG = () => 1280, slV0 = () => 640;
 function slBeep(f1, f2, dur, vol){
   try{ popCtx = popCtx || new (window.AudioContext || window.webkitAudioContext)(); const c = popCtx; if(c.state === 'suspended') c.resume();
     const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'square';
@@ -3307,7 +3307,7 @@ function slLoop(now){
     o.x -= SL.speed * dt;
     // a flying vowel is hit by jumping up into it (the runner passes underneath on the ground); a ground vowel is hit by not jumping over it
     const vert = o.fly ? (SL.y + SL.size - 6 > SL_FLY + 8 && SL.y < SL_FLY + bw - 8) : SL.y < (slEasy && o.correct ? bw + 45 : bw - 14);      // Easy: even a jump that only skims over the right vowel collects it
-    const sh = slEasy ? 18 : 12;       // Easy: the touching area is smaller, so near misses count as misses
+    const sh = 18;       // the touching area is small, so near misses count as misses (the same in Easy and Hard)
     if(!o.hit && !o.safe && o.x < px + SL.size - sh && o.x + bw - sh > px + sh && vert){           // touching the runner
       // Easy: a jump that started just before touching still counts as clearing it
       if(slEasy && !o.fly && !o.correct && now - (SL.lastJump || 0) < 220){ o.safe = true; continue; }
