@@ -129,6 +129,11 @@
   .btn.alt { background:#cfc6dd; color:var(--ink); }
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
+  .prompt.eq { display:flex; justify-content:center; align-items:center; gap:2.5vw; font-size:min(14vw,4.2rem); flex-wrap:nowrap; }
+  .prompt.eq .op { color:var(--muted); font-size:.6em; }
+  .prompt.eq .c { color:var(--acc3); } .prompt.eq .r { color:var(--ink); }
+  .prompt.eq .gap { display:inline-block; min-width:1.2em; text-align:center; border:3px dashed var(--acc); border-radius:14px; color:var(--acc); }
+  .prompt.eq .gap.filled { border-style:solid; border-color:var(--good); }
   .opts { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:14px; }
   .opts button { position:relative; font:inherit; font-size:3.4rem; padding:26px; border-radius:16px; border:2px solid #eadfcb; background:#fff; cursor:pointer; }
   .opts button.right { background:#d9f2e2; border-color:var(--good); }
@@ -315,6 +320,7 @@
   <button data-tab="catch">🧺 अक्षर समात · Catch the Letter</button>
   <button data-tab="ladder">🪜 शब्द सिँढी · Word Ladder</button>
   <button data-tab="quiz">खेल · Quiz</button>
+  <button data-tab="split">✂️ अक्षर छुट्याऊ · Split the Letter</button>
   <div class="menu-h">Numbers · संख्या</div>
   <button data-tab="nums">संख्या · Numbers</button>
   <div class="menu-h">Settings · सेटिङ</div>
@@ -490,6 +496,16 @@
       <div class="opts" id="qOpts"></div>
       <div class="msg" id="qMsg"></div>
       <div class="hint" id="qScore"></div>
+    </div>
+  </section>
+  <section id="split">
+    <div class="panel">
+      <div class="hint">The consonant is given. Which vowel makes the letter?</div>
+      <div class="prompt eq" id="slPrompt"></div>
+      <div><button class="btn alt" id="slSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="slLevel"></button></div>
+      <div class="opts" id="slOpts"></div>
+      <div class="msg" id="slMsg"></div>
+      <div class="hint" id="slScore"></div>
     </div>
   </section>
 </main>
@@ -2151,6 +2167,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     if(!quietUntil || Date.now() > quietUntil) track(b.dataset.tab);
     if(b.dataset.tab==='writeTab') requestAnimationFrame(wrColW);
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
+    if(b.dataset.tab==='split'){ if(!slCur) slNew(); else say(slCur.f); }
     if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
     if(b.dataset.tab==='catch') ctEnter();
     if(b.dataset.tab==='trace') trNew();
@@ -3200,6 +3217,36 @@ function answer(btn){
   $('#qScore').textContent = `Score: ${qScore} / ${qTotal}`;
 }
 $('#qSay').addEventListener('click', ()=>{ if(quizCur) say(quizCur.form); });
+
+// Split the Letter: the consonant is shown, the child picks the vowel that makes the letter
+let slEasy = store.get('ne-sl-easy', true), slCur = null, slLocked = false, slScore = 0, slTotal = 0;
+setLvl($('#slLevel'), slEasy);
+$('#slLevel').addEventListener('click', () => { slEasy = !slEasy; store.set('ne-sl-easy', slEasy); setLvl($('#slLevel'), slEasy); slNew(); });
+function slNew(){
+  slLocked = false;
+  const pick = rand(qPool(slEasy)), c = pick.c, vi = MATRAS.indexOf(pick.m), v = CHART_VOWELS[vi];
+  const allowed = CHART_VOWELS.filter((x, i) => slEasy ? !Q_ADV_SIGNS.includes(i) : true);
+  const opts = [v, ...distinctPick(allowed.filter(x => x !== v), [v.v], 5, x => x.v)];
+  slCur = {c: c.ch, v: v.v, f: pick.f};
+  $('#slPrompt').innerHTML = `<span class="c">${c.ch}</span><span class="op">+</span><span class="gap" id="slGap">?</span><span class="op">=</span><span class="r">${pick.f}</span>`;
+  $('#slOpts').innerHTML = shuffle(opts).map(o => `<button data-v="${o.v}">${o.v}</button>`).join('');
+  $('#slMsg').textContent = ''; $('#slScore').textContent = `Score: ${slScore} / ${slTotal}`;
+  $('#slOpts').querySelectorAll('button').forEach(b => b.addEventListener('click', () => slAnswer(b)));
+  if($('#split').classList.contains('show')) say(slCur.f);
+}
+function slAnswer(btn){
+  if(slLocked) return;
+  slLocked = true; slTotal++;
+  const ok = btn.dataset.v === slCur.v;
+  btn.classList.add(ok ? 'right' : 'wrong');
+  if(ok){ slScore++; addStar(); $('#slMsg').className = 'msg good'; $('#slMsg').textContent = 'शाबास! Correct'; }
+  else { $('#slOpts').querySelectorAll('button').forEach(b => { if(b.dataset.v === slCur.v) b.classList.add('right'); }); $('#slMsg').className = 'msg bad'; $('#slMsg').textContent = `Answer: ${slCur.v}`; }
+  const gap = $('#slGap'); gap.textContent = slCur.v; gap.classList.add('filled');
+  $('#slScore').textContent = `Score: ${slScore} / ${slTotal}`;
+  say(slCur.f);
+  setTimeout(slNew, ok ? 1400 : 2200);
+}
+$('#slSay').addEventListener('click', () => { if(slCur) say(slCur.f); });
 
 // reopen the tab that was open before the page was refreshed (quietly: no sound until a button is tapped)
 (function(){
