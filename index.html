@@ -100,7 +100,8 @@
   .chart-wrap { overflow:auto; max-height:72vh; border-radius:14px; background:var(--card); box-shadow:0 3px 0 #0b0812; }
   #chartFocus { position:fixed; z-index:50; background:var(--card); border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; pointer-events:none; }
   #chartFocus[hidden] { display:none; }
-  #chartFocus .cf-row { display:flex; align-items:center; gap:3vw; font-size:min(15vw,5.5rem); line-height:1.2; }
+  #chartFocus .cf-row { display:flex; align-items:center; gap:3vw; font-size:min(12vw,4.5rem); line-height:1.2; }
+  #chartFocus .cf-panel { position:fixed; display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 18px; background:#322a48; border-radius:16px; box-shadow:0 6px 24px rgba(0,0,0,.5); white-space:nowrap; }
   #chartFocus .cf-c { color:var(--acc3); } #chartFocus .cf-v { color:var(--acc); } #chartFocus .cf-r { color:var(--ink); } #chartFocus .cf-op { color:var(--muted); font-size:.6em; }
   #chartFocus .cf-note { color:var(--muted); font-size:1rem; } #chartFocus .cf-note b { color:var(--acc); font-size:1.4rem; }
   table.chart { border-collapse:separate; border-spacing:0; width:100%; min-width:900px; color:var(--ink); }
@@ -2223,12 +2224,13 @@ $('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()
     const r = wrap.getBoundingClientRect();
     box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
     const mark = b.dataset.m;
-    box.innerHTML = `<div class="cf-row"><span class="cf-c">${b.dataset.c}</span><span class="cf-op">+</span><span class="cf-v">${b.dataset.v}</span><span class="cf-op">=</span><span class="cf-r">${b.dataset.say}</span></div>`
-      + (mark ? `<div class="cf-note">the sign for ${b.dataset.v} is <b>${mark}</b></div>` : '');
-    // keep it clear of the finger and hand: show it above the finger, or low down when the finger is near the top
-    box.style.justifyContent = sy > r.top + r.height * 0.45 ? 'flex-start' : 'flex-end';
-    box.style.padding = `${Math.round(r.height * 0.08)}px 8px`;
+    box.innerHTML = `<div class="cf-panel"><div class="cf-row"><span class="cf-c">${b.dataset.c}</span><span class="cf-op">+</span><span class="cf-v">${b.dataset.v}</span><span class="cf-op">=</span><span class="cf-r">${b.dataset.say}</span></div>`
+      + (mark ? `<div class="cf-note">the sign for ${b.dataset.v} is <b>${mark}</b></div>` : '') + '</div>';
     box.hidden = false; wrap.style.visibility = 'hidden'; held = true;
+    // the panel floats just above the fingertip so the finger and hand never cover it
+    const pn = box.querySelector('.cf-panel'), ph = pn.offsetHeight, pw = pn.offsetWidth;
+    pn.style.left = Math.max(6, Math.min(innerWidth - pw - 6, sx - pw / 2)) + 'px';
+    pn.style.top = Math.max(6, sy - 64 - ph) + 'px';
     try{ navigator.vibrate && navigator.vibrate(30); }catch(_){}
     say(b.dataset.say);
   };
