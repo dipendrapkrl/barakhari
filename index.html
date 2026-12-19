@@ -3405,7 +3405,13 @@ function slDraw(){
   $('#slScore').textContent = `Score: ${SL.score} · Best: ${slBest}`;
 }
 // a tap anywhere on the game screen (not on a button) jumps
-$('#split').addEventListener('pointerdown', e => { if(e.target.closest('button')) return; e.preventDefault(); slJump(); });
+let slLastTap = 0;
+$('#split').addEventListener('pointerdown', e => {
+  if(e.target.closest('button')) return; e.preventDefault();
+  const t = performance.now();
+  if(t - slLastTap < 300 && SL.state === 'run' && slEasy){ slLastTap = 0; slPause(); return; }     // double tap pauses (Easy); a tap on the paused game resumes
+  slLastTap = t; slJump();
+});
 document.addEventListener('keydown', e => { if((e.code === 'Space' || e.code === 'ArrowUp') && $('#split').classList.contains('show')){ e.preventDefault(); slJump(); } });
 $('#slSay').addEventListener('click', () => { if(SL.q) say(SL.q.f); });
 window.addEventListener('resize', () => { if($('#split').classList.contains('show')){ slSize(); slDraw(); } });
