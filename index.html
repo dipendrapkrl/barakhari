@@ -3250,7 +3250,7 @@ function slQuestion(){
   slPrompt(false);
 }
 function slWave(){
-  const v = CHART_VOWELS[SL.q.vi], allowed = CHART_VOWELS.filter((x, i) => slEasy ? !Q_ADV_SIGNS.includes(i) : true);
+  const v = CHART_VOWELS[SL.q.vi], allowed = CHART_VOWELS;      // the wrong vowels can be any of the 13
   const n = slEasy ? 3 : 4;
   const list = shuffle([v, ...distinctPick(allowed.filter(x => x !== v), [v.v], n - 1, x => x.v)]);
   SL.queue = list.map(x => ({v: x.v, correct: x === v}));
