@@ -3296,7 +3296,7 @@ function slLoop(now){
   if(wasAir && SL.y === 0 && now - (SL.buf || 0) < 150){ SL.vy = slV0(); SL.lastJump = now; SL.buf = 0; }
   const px = SL.W * 0.16, bw = 52;
   if(SL.hold > 0) SL.hold -= dt;
-  if(SL.nextIn > 0){ SL.nextIn -= dt; if(SL.nextIn <= 0){ slQuestion(); slWave(); $('#slMsg').textContent = ''; } }
+  if(SL.nextIn > 0){ SL.nextIn -= dt; if(SL.nextIn <= 0){ slQuestion(); slWave(); $('#slMsg').textContent = ''; say(SL.q.f); } }
   // spawn the next vowel of the wave once the last one is far enough ahead
   SL.since += SL.speed * dt;
   if(SL.hold <= 0 && SL.queue.length && SL.since >= SL.gap){
