@@ -2225,6 +2225,9 @@ $('#chart').querySelectorAll('button').forEach(b=>b.addEventListener('click', ()
     const mark = b.dataset.m;
     box.innerHTML = `<div class="cf-row"><span class="cf-c">${b.dataset.c}</span><span class="cf-op">+</span><span class="cf-v">${b.dataset.v}</span><span class="cf-op">=</span><span class="cf-r">${b.dataset.say}</span></div>`
       + (mark ? `<div class="cf-note">the sign for ${b.dataset.v} is <b>${mark}</b></div>` : '');
+    // keep it clear of the finger and hand: show it above the finger, or low down when the finger is near the top
+    box.style.justifyContent = sy > r.top + r.height * 0.45 ? 'flex-start' : 'flex-end';
+    box.style.padding = `${Math.round(r.height * 0.08)}px 8px`;
     box.hidden = false; wrap.style.visibility = 'hidden'; held = true;
     try{ navigator.vibrate && navigator.vibrate(30); }catch(_){}
     say(b.dataset.say);
