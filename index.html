@@ -1942,11 +1942,11 @@ function spSetup(d){
     else { spListening = false; $('#spState').textContent = ''; }
   });
 }
-// microphone: the browser's own speech recognition (Chrome, Edge, Safari), asking for Nepali and falling back to Hindi
+// microphone: the browser's own speech recognition (Chrome, Edge, Safari), asking for Hindi (same letters, better recognised) and falling back to Nepali
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR) return null;
   const cb = {final: () => {}, partial: () => {}, state: () => {}, error: () => {}};
-  const langs = ['ne-NP', 'hi-IN']; let li = 0, rec = null;
+  const langs = ['hi-IN', 'ne-NP']; let li = 0, rec = null;   // Hindi first: it returns Devanagari reliably; ne-NP often answers in English words
   const begin = () => {
     rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
     rec.onstart = () => cb.state({state: 'listening'});
