@@ -130,7 +130,6 @@
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
   #split { touch-action:none; }
-  #slPrompt { min-height:74px; }
   .prompt.eq { display:flex; justify-content:center; align-items:center; gap:2.5vw; font-size:min(14vw,4.2rem); flex-wrap:nowrap; }
   .prompt.eq .op { color:var(--muted); font-size:.6em; }
   .prompt.eq .c { color:var(--acc3); } .prompt.eq .r { color:var(--ink); }
@@ -502,7 +501,6 @@
   </section>
   <section id="split">
     <div class="panel">
-      <div class="prompt eq" id="slPrompt"></div>
       <div><button class="btn alt" id="slSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="slLevel"></button></div>
       <div class="msg" id="slMsg"></div>
       <div style="position:relative">
@@ -3246,10 +3244,7 @@ function slSize(){
   SL.W = r2.width; SL.H = r2.height; SL.ground = SL.H - 46; cv.width = Math.round(SL.W * dpr); cv.height = Math.round(SL.H * dpr);
   cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-function slPrompt(filled){
-  if(!SL.q) { $('#slPrompt').innerHTML = ''; return; }
-  $('#slPrompt').innerHTML = `<span class="c">${SL.q.c}</span><span class="op">+</span><span class="gap${filled ? ' filled' : ''}">${filled ? SL.q.v : '?'}</span><span class="op">=</span><span class="r">${SL.q.f}</span>`;
-}
+function slPrompt(filled){ SL.filled = !!filled; }      // the equation is drawn at the top centre of the game
 function slQuestion(){
   const pick = rand(qPool(slEasy)), vi = MATRAS.indexOf(pick.m), v = CHART_VOWELS[vi];
   SL.q = {c: pick.c.ch, v: v.v, vi, f: pick.f};
@@ -3388,11 +3383,22 @@ function slDraw(){
   // the runner is the consonant
   const ry = G - SL.y - SL.size, sq = SL.y > 0 ? 1 : 1 + Math.sin(performance.now() / 70) * 0.03;
   if(SL.q) slDino(g, px, ry, SL.size, SL.q.c, SL.y > 0, SL.state === 'run' ? performance.now() : 0);
+  // the target letter, big at the top centre: consonant + ? = letter
+  if(SL.q){
+    const items = [[SL.q.c, '#ffb627', 46], ['+', '#a79bc4', 30], [SL.filled ? SL.q.v : '?', SL.filled ? '#7cf0a8' : '#ff7a4d', 46, true], ['=', '#a79bc4', 30], [SL.q.f, '#ffffff', 46]];
+    const wd = items.map(it => { g.font = `700 ${it[2]}px system-ui, sans-serif`; return g.measureText(it[0]).width + (it[3] ? 26 : 0); });
+    const total = wd.reduce((a, b) => a + b, 0) + 16 * (items.length - 1); let ex = W / 2 - total / 2; g.textAlign = 'center';
+    items.forEach((it, i) => {
+      const cx = ex + wd[i] / 2; g.font = `700 ${it[2]}px system-ui, sans-serif`;
+      if(it[3]){ g.save(); g.strokeStyle = it[1]; g.lineWidth = 3; if(!SL.filled) g.setLineDash([7, 5]); g.beginPath(); g.roundRect(ex, 30, wd[i], 64, 12); g.stroke(); g.restore(); }
+      g.fillStyle = it[1]; g.fillText(it[0], cx, 63); ex += wd[i] + 16;
+    });
+  }
   // lives and level
   g.font = '700 18px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Level ' + SL.level, 12, 20);
   g.textAlign = 'right'; g.fillStyle = '#ff6b6b'; g.fillText('♥'.repeat(Math.max(0, SL.lives)) + '♡'.repeat(Math.max(0, 3 - SL.lives)), W - 12, 20);
   g.textAlign = 'center';
-  if(SL.pop){ const a = Math.max(0, 1 - SL.pop.t / 1.2); g.globalAlpha = a; g.fillStyle = '#7cf0a8'; g.font = '700 56px system-ui, sans-serif'; g.fillText(SL.pop.text, W / 2, 70 - SL.pop.t * 25); g.globalAlpha = 1; }
+  if(SL.pop){ const a = Math.max(0, 1 - SL.pop.t / 1.2); g.globalAlpha = a; g.fillStyle = '#7cf0a8'; g.font = '700 56px system-ui, sans-serif'; g.fillText(SL.pop.text, W / 2, 150 - SL.pop.t * 25); g.globalAlpha = 1; }
   if(SL.state !== 'run'){
     g.fillStyle = 'rgba(20,14,40,.72)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
     if(SL.state === 'paused'){ g.fillText('Paused', W / 2, H / 2 - 10); g.font = '600 18px system-ui, sans-serif'; g.fillText('Tap to continue', W / 2, H / 2 + 22); }
