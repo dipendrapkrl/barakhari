@@ -394,7 +394,7 @@
 
   <section id="spell">
     <div class="panel">
-      <div class="hint">Look at the letter, press the mic, and say the letter aloud.</div>
+      <div class="hint">Look at the letter, press the mic, and say the letter aloud, or a word that starts with it.</div>
       <div class="lq-stage"><div class="lq-letter" id="spLetter">अ</div></div>
       <div><button class="btn" id="spMic">🎤 Press and say the letter</button></div>
       <div class="msg" id="spState"></div>
@@ -1883,6 +1883,8 @@ function spHeardOk(text){
     if(w === ch || w.toLowerCase() === roman || (roman && w.toLowerCase().replace(/[^a-z]/g, '') === roman)) return true;
     if(isCons && roman){ const lw = w.toLowerCase().replace(/[^a-z]/g, ''); if(lw === roman + 'a' || lw === roman + 'aa') return true; }   // "ka" for क
     if(sameSound(w, ch)) return true;
+    if(w === spCur.ex) return true;
+    const first = [...w][0]; if(w.startsWith(ch) || (first && [...ch].length === 1 && sameSound(first, ch))) return true;   // a word that starts with the letter (कलम for क)
     if(isCons && [...w].length <= [...ch].length + 1 && (w.startsWith(ch) || sameSound(w.slice(0, ch.length), ch))) return true;   // का, कि, कं for क
     if(ch === 'ज्ञ' && /^(ग्य|ज्ञ|ज्ञा)$/.test(w)) return true;
     return false;
@@ -1936,7 +1938,7 @@ function spSetup(d){
     $('#spMsg').className = 'msg bad';
     $('#spMsg').textContent = (code === 'not-allowed' || code === 'service-not-allowed') ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.'
       : code === 'no-speech' ? 'I did not hear anything. Press the mic and say the letter.' : code === 'audio-capture' ? 'No microphone was found.' : code === 'network' ? 'The speech service needs the internet.' : 'Could not listen. Press the mic and try again.';
-    if(String(code).startsWith('no-result')) $('#spMsg').textContent = 'I could not catch that. Press the mic, wait for "Listening", then say the letter.';
+    if(String(code).startsWith('no-result')) $('#spMsg').textContent = spCur ? `I could not catch that. A single sound is hard to hear, so say a word that starts with it, like ${spCur.ex} ${spCur.em || ''}` : 'I could not catch that. Press the mic and try again.';
     $('#spState').textContent = '(' + code + ')';
   });
   spDict.onState(({state}) => {
