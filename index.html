@@ -1936,6 +1936,8 @@ function spSetup(d){
     $('#spMsg').className = 'msg bad';
     $('#spMsg').textContent = (code === 'not-allowed' || code === 'service-not-allowed') ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.'
       : code === 'no-speech' ? 'I did not hear anything. Press the mic and say the letter.' : code === 'audio-capture' ? 'No microphone was found.' : code === 'network' ? 'The speech service needs the internet.' : 'Could not listen. Press the mic and try again.';
+    if(code === 'no-result') $('#spMsg').textContent = 'I could not catch that. Press the mic, wait for "Listening", then say the letter.';
+    $('#spState').textContent = '(' + code + ')';
   });
   spDict.onState(({state}) => {
     if(state === 'listening'){ $('#spState').textContent = '🎙️ Listening… say the letter'; }
@@ -1948,14 +1950,15 @@ function makeWebSpeech(){
   const cb = {final: () => {}, partial: () => {}, state: () => {}, error: () => {}};
   const langs = ['hi-IN', 'ne-NP']; let li = 0, rec = null;   // Hindi first: it returns Devanagari reliably; ne-NP often answers in English words
   const begin = () => {
-    rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
+    let got = false, failed = false; rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
     rec.onstart = () => cb.state({state: 'listening'});
-    rec.onend = () => cb.state({state: 'idle'});
-    rec.onerror = e => {
+    rec.onend = () => { cb.state({state: 'idle'}); if(!got && !failed) cb.error('no-result'); };
+    rec.onerror = e => { failed = true;
       if(e.error === 'language-not-supported' && li < langs.length - 1){ li++; try{ begin(); }catch(_){} return; }
       cb.state({state: 'idle'}); cb.error(e.error);
     };
     rec.onresult = e => {
+      got = true;
       for(let i = e.resultIndex; i < e.results.length; i++){
         const r = e.results[i], alts = [...r].map(a => a.transcript);
         (r.isFinal ? cb.final : cb.partial)({text: alts[0] || '', alts});
