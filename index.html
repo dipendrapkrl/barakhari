@@ -3410,7 +3410,7 @@ $('#split').addEventListener('pointerdown', e => {
   if(e.target.closest('button')) return; e.preventDefault();
   const t = performance.now();
   if(t - slLastTap < 300 && SL.state === 'run' && slEasy){ slLastTap = 0; slPause(); return; }     // double tap pauses (Easy); a tap on the paused game resumes
-  slLastTap = t; slJump();
+  slLastTap = SL.state === 'run' ? t : 0; slJump();      // the tap that resumes can't start a double tap
 });
 document.addEventListener('keydown', e => { if((e.code === 'Space' || e.code === 'ArrowUp') && $('#split').classList.contains('show')){ e.preventDefault(); slJump(); } });
 $('#slSay').addEventListener('click', () => { if(SL.q) say(SL.q.f); });
