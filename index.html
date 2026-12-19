@@ -394,7 +394,7 @@
 
   <section id="spell">
     <div class="panel">
-      <div class="hint">Look at the letter, press the mic, and say the letter aloud, or a word that starts with it.</div>
+      <div class="hint">Look at the letter, press the mic, and say the letter aloud, or a word that starts with it (Nepali or English).</div>
       <div class="lq-stage"><div class="lq-letter" id="spLetter">अ</div></div>
       <div><button class="btn" id="spMic">🎤 Press and say the letter</button></div>
       <div class="msg" id="spState"></div>
@@ -1873,6 +1873,15 @@ function spNewLetter(){
 // is what the microphone heard the current letter? The recogniser rarely returns a single clean letter, so this is forgiving:
 // the letter itself, its English spelling, a letter that sounds the same (इ/ई), or a short word that starts with the consonant
 // (a child saying "ka" often comes back as का, कि, कं ...). Long words never count.
+// English words: the roman spelling of a letter's sound at the start of a word ("king", "cat" for क; "phone", "fish" for फ).
+// ट/त, ड/द, श/ष/स share one spelling here (they sound alike to most listeners). Vowels are not matched by English words.
+const SP_ROMANS = [...new Set(CONS.filter(c => ![...c.ch].length || ![ 'क्ष', 'त्र', 'ज्ञ' ].includes(c.ch)).map(c => (c.r || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))].filter(Boolean);
+function spEnglishStart(w){
+  w = w.toLowerCase();
+  if(!/^[a-z]{2,}$/.test(w)) return '';
+  w = w.replace(/^c(?![heiy])/, 'k').replace(/^q/, 'k').replace(/^f/, 'ph').replace(/^v/, 'w').replace(/^z/, 'j');
+  return SP_ROMANS.filter(r => w.startsWith(r)).sort((x, y) => y.length - x.length)[0] || '';
+}
 function spHeardOk(text){
   if(!spCur || !text) return false;
   const ch = spCur.ch, roman = (spCur.r || '').toLowerCase();
@@ -1884,6 +1893,7 @@ function spHeardOk(text){
     if(isCons && roman){ const lw = w.toLowerCase().replace(/[^a-z]/g, ''); if(lw === roman + 'a' || lw === roman + 'aa') return true; }   // "ka" for क
     if(sameSound(w, ch)) return true;
     if(w === spCur.ex) return true;
+    if(isCons && !['क्ष', 'त्र', 'ज्ञ'].includes(ch)){ const e = spEnglishStart(w), mine = (spCur.r || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if(e && e === mine) return true; }   // an English word starting with this sound
     const first = [...w][0]; if(w.startsWith(ch) || (first && [...ch].length === 1 && sameSound(first, ch))) return true;   // a word that starts with the letter (कलम for क)
     if(isCons && [...w].length <= [...ch].length + 1 && (w.startsWith(ch) || sameSound(w.slice(0, ch.length), ch))) return true;   // का, कि, कं for क
     if(ch === 'ज्ञ' && /^(ग्य|ज्ञ|ज्ञा)$/.test(w)) return true;
