@@ -130,6 +130,8 @@
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
   #split { touch-action:none; }
+  #split .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:nowrap; }
+  #split .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 10px; font-size:.9rem; white-space:nowrap; margin:0; }
   .prompt.eq { display:flex; justify-content:center; align-items:center; gap:2.5vw; font-size:min(14vw,4.2rem); flex-wrap:nowrap; }
   .prompt.eq .op { color:var(--muted); font-size:.6em; }
   .prompt.eq .c { color:var(--acc3); } .prompt.eq .r { color:var(--ink); }
@@ -502,9 +504,9 @@
   <section id="split">
     <div class="panel">
       <div><button class="btn alt" id="slSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="slLevel"></button></div>
-      <div class="msg" id="slMsg"></div>
       <div style="position:relative">
         <canvas id="slCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#1b1630;touch-action:none"></canvas>
+        <div class="msg" id="slMsg" style="position:absolute;left:0;right:0;top:104px;margin:0;pointer-events:none"></div>
       </div>
       <div class="hint" id="slScore"></div>
     </div>
@@ -3238,7 +3240,7 @@ function slBeep(f1, f2, dur, vol){
 function slSize(){
   const cv = $('#slCanvas'); cv.style.height = '250px'; const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
   if(!r.width) return;
-  cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 100)) + 'px';      // the game fills the rest of the screen: a big area to tap
+  cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 52)) + 'px';      // the game fills the rest of the screen: a big area to tap
   const over = document.documentElement.scrollHeight - innerHeight; if(over > 0) cv.style.height = Math.max(200, parseFloat(cv.style.height) - over) + 'px';   // never make the page scroll
   const r2 = cv.getBoundingClientRect();
   SL.W = r2.width; SL.H = r2.height; SL.ground = SL.H - 46; cv.width = Math.round(SL.W * dpr); cv.height = Math.round(SL.H * dpr);
@@ -3398,7 +3400,6 @@ function slDraw(){
   g.font = '700 18px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Level ' + SL.level, 12, 20);
   g.textAlign = 'right'; g.fillStyle = '#ff6b6b'; g.fillText('♥'.repeat(Math.max(0, SL.lives)) + '♡'.repeat(Math.max(0, 3 - SL.lives)), W - 12, 20);
   g.textAlign = 'center';
-  if(SL.pop){ const a = Math.max(0, 1 - SL.pop.t / 1.2); g.globalAlpha = a; g.fillStyle = '#7cf0a8'; g.font = '700 56px system-ui, sans-serif'; g.fillText(SL.pop.text, W / 2, 150 - SL.pop.t * 25); g.globalAlpha = 1; }
   if(SL.state !== 'run'){
     g.fillStyle = 'rgba(20,14,40,.72)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
     if(SL.state === 'paused'){ g.fillText('Paused', W / 2, H / 2 - 10); g.font = '600 18px system-ui, sans-serif'; g.fillText('Tap to continue', W / 2, H / 2 + 22); }
