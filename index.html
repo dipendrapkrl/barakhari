@@ -2461,7 +2461,7 @@ let trDots = [], trReached = [];
 let trEasy = store.get('ne-tr-easy', true);       // easy: dots to follow; hard: only the numbered starts, then a green dot where you have been
 let trStrokeMode = false, trSD = [], trSi = 0, trDi = 0, trNeedLift = false, trWarnAt = 0, trPlayId = 0, trPlaying = false;
 function trResample(st){
-  const step = 0.05, out = [st[0]]; let need = step;
+  const step = 0.075, out = [st[0]]; let need = step;
   for(let i = 1; i < st.length; i++){
     const a = st[i - 1], b = st[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); let pos = 0;
     while(L - pos >= need){ pos += need; const t = pos / L; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); need = step; }
@@ -2561,6 +2561,21 @@ function trMakeDots(ch){
 }
 setLvl($('#trLevel'), trEasy);
 $('#trLevel').addEventListener('click', () => { trEasy = !trEasy; store.set('ne-tr-easy', trEasy); setLvl($('#trLevel'), trEasy); trDrawDots(); });
+// is dot i of stroke si close to a different stroke (a crossing or an overlap)?
+let trOvFor = null, trOvCache = [];
+function trOverlap(si, i){
+  if(trOvFor !== trSD){
+    trOvFor = trSD;
+    // one arrow per crossing: the middle dot of each run of dots that touch another stroke
+    trOvCache = trSD.map((dots, a) => {
+      const raw = dots.map((q, k) => k >= 3 && k < dots.length - 1 && trSD.some((o, b) => o.some((r, j) => (b !== a || Math.abs(j - k) > 3) && Math.hypot(r[0] - q[0], r[1] - q[1]) < 0.08)));   // another stroke, or the same stroke coming back over itself
+      const res = raw.map(() => false);
+      for(let k = 0; k < raw.length; k++) if(raw[k]){ let e = k; while(e + 1 < raw.length && raw[e + 1]) e++; res[(k + e) >> 1] = true; k = e; }
+      return res;
+    });
+  }
+  return !!(trOvCache[si] && trOvCache[si][i]);
+}
 function trDrawDots(){
   const w = trDotsCv.width, g = trDotsCv.getContext('2d');
   g.clearRect(0, 0, w, w);
@@ -2571,8 +2586,17 @@ function trDrawDots(){
       const done = si < trSi, cur = si === trSi;
       if(done || cur) dots.forEach((q, i) => {
         const reached = done || i < trDi, next = cur && i === trDi;
+        if(cur && !reached && trOverlap(si, i)) return;      // drawn as an arrow below
         if(!trEasy && !reached) return;
         dot(q, next ? 0.03 : 0.018, reached ? '#2e9d4f' : next ? '#ff7a4d' : '#ffb627', reached ? '#1b6b34' : '#b87d00');
+      });
+      // where the stroke crosses or runs over another one, an arrow shows which way to go
+      if(cur) dots.forEach((q, i) => {
+        if(i < trDi || !trOverlap(si, i)) return;
+        const a = dots[Math.max(0, i - 1)], b = dots[Math.min(dots.length - 1, i + 1)], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), r = w * 0.032;
+        g.save(); g.translate(q[0] * w, q[1] * w); g.rotate(ang);
+        g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * 0.7, -r * 0.85); g.lineTo(-r * 0.25, 0); g.lineTo(-r * 0.7, r * 0.85); g.closePath();
+        g.fillStyle = i === trDi ? '#ff7a4d' : '#ffb627'; g.fill(); g.lineWidth = w * 0.005; g.strokeStyle = '#fff'; g.stroke(); g.restore();
       });
       // numbers at the start of strokes still to be drawn
       if(!done && !(cur && trDi > 0)){
