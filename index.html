@@ -322,7 +322,7 @@
   <button data-tab="catch">🧺 अक्षर समात · Catch the Letter</button>
   <button data-tab="ladder">🪜 शब्द सिँढी · Word Ladder</button>
   <button data-tab="quiz">खेल · Quiz</button>
-  <button data-tab="split">✂️ अक्षर छुट्याऊ · Split the Letter</button>
+  <button data-tab="split">🦖 अक्षर छुट्याऊ · Split the Letter</button>
   <div class="menu-h">Numbers · संख्या</div>
   <button data-tab="nums">संख्या · Numbers</button>
   <div class="menu-h">Settings · सेटिङ</div>
@@ -3276,7 +3276,7 @@ function slStart(){
   cancelAnimationFrame(SL.raf); SL.raf = requestAnimationFrame(slLoop);
 }
 function slPause(){
-  if(SL.state === 'run'){ if(!slEasy) return; SL.state = 'paused'; cancelAnimationFrame(SL.raf); try{ stopAllSound(); }catch(_){} slDraw(); }
+  if(SL.state === 'run'){ SL.state = 'paused'; cancelAnimationFrame(SL.raf); try{ stopAllSound(); }catch(_){} slDraw(); }
   else if(SL.state === 'paused'){ SL.state = 'run'; SL.last = performance.now(); SL.raf = requestAnimationFrame(slLoop); }
   slPauseUI();
 }
@@ -3301,7 +3301,7 @@ function slLoop(now){
   SL.since += SL.speed * dt;
   if(SL.hold <= 0 && SL.queue.length && SL.since >= SL.gap){
     SL.obs.push(Object.assign({x: SL.W + 30, hit: false, fly: !slEasy && Math.random() < 0.45}, SL.queue.shift()));   // Hard: some vowels fly
-    SL.since = 0; SL.gap = SL.speed * (1.5 + Math.random() * 0.8) + 160;   // wide gaps: room to land, then jump again
+    SL.since = 0; SL.gap = SL.speed * (2.7 + Math.random() * 0.8);   // wide gaps (the same time between vowels in Easy and Hard): room to land, then jump again
   }
   for(const o of SL.obs){
     o.x -= SL.speed * dt;
@@ -3407,13 +3407,13 @@ let slLastTap = 0;
 $('#split').addEventListener('pointerdown', e => {
   if(e.target.closest('button')) return; e.preventDefault();
   const t = performance.now();
-  if(t - slLastTap < 300 && SL.state === 'run' && slEasy){ slLastTap = 0; slPause(); return; }     // double tap pauses (Easy); a tap on the paused game resumes
+  if(t - slLastTap < 300 && SL.state === 'run'){ slLastTap = 0; slPause(); return; }     // double tap pauses; a tap on the paused game resumes
   slLastTap = SL.state === 'run' ? t : 0; slJump();      // the tap that resumes can't start a double tap
 });
 document.addEventListener('keydown', e => { if((e.code === 'Space' || e.code === 'ArrowUp') && $('#split').classList.contains('show')){ e.preventDefault(); slJump(); } });
 $('#slSay').addEventListener('click', () => { if(SL.q) say(SL.q.f); });
 window.addEventListener('resize', () => { if($('#split').classList.contains('show')){ slSize(); slDraw(); } });
-document.addEventListener('visibilitychange', () => { if(document.hidden){ if(SL.state === 'run' && slEasy) slPause(); else slStop(); } });
+document.addEventListener('visibilitychange', () => { if(document.hidden && SL.state === 'run') slPause(); });
 
 // reopen the tab that was open before the page was refreshed (quietly: no sound until a button is tapped)
 (function(){
