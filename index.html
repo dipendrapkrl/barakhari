@@ -129,6 +129,7 @@
   .btn.alt { background:#cfc6dd; color:var(--ink); }
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
+  #split { touch-action:none; }
   .prompt.eq { display:flex; justify-content:center; align-items:center; gap:2.5vw; font-size:min(14vw,4.2rem); flex-wrap:nowrap; }
   .prompt.eq .op { color:var(--muted); font-size:.6em; }
   .prompt.eq .c { color:var(--acc3); } .prompt.eq .r { color:var(--ink); }
@@ -500,11 +501,10 @@
   </section>
   <section id="split">
     <div class="panel">
-      <div class="hint">Tap to jump! Jump over the wrong vowels. Run into the right one to make the letter.</div>
       <div class="prompt eq" id="slPrompt"></div>
-      <canvas id="slCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#1b1630;touch-action:none"></canvas>
       <div><button class="btn alt" id="slSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="slLevel"></button></div>
       <div class="msg" id="slMsg"></div>
+      <canvas id="slCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#1b1630;touch-action:none"></canvas>
       <div class="hint" id="slScore"></div>
     </div>
   </section>
@@ -3232,9 +3232,12 @@ function slBeep(f1, f2, dur, vol){
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02); }catch(e){}
 }
 function slSize(){
-  const cv = $('#slCanvas'), r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cv = $('#slCanvas'); cv.style.height = '250px'; const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
   if(!r.width) return;
-  SL.W = r.width; SL.H = r.height; SL.ground = SL.H - 46; cv.width = Math.round(SL.W * dpr); cv.height = Math.round(SL.H * dpr);
+  cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 100)) + 'px';      // the game fills the rest of the screen: a big area to tap
+  const over = document.documentElement.scrollHeight - innerHeight; if(over > 0) cv.style.height = Math.max(200, parseFloat(cv.style.height) - over) + 'px';   // never make the page scroll
+  const r2 = cv.getBoundingClientRect();
+  SL.W = r2.width; SL.H = r2.height; SL.ground = SL.H - 46; cv.width = Math.round(SL.W * dpr); cv.height = Math.round(SL.H * dpr);
   cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 function slPrompt(filled){
@@ -3369,7 +3372,8 @@ function slDraw(){
   g.restore();
   $('#slScore').textContent = `Score: ${SL.score} · Best: ${slBest}`;
 }
-$('#slCanvas').addEventListener('pointerdown', e => { e.preventDefault(); slJump(); });
+// a tap anywhere on the game screen (not on a button) jumps
+$('#split').addEventListener('pointerdown', e => { if(e.target.closest('button')) return; e.preventDefault(); slJump(); });
 document.addEventListener('keydown', e => { if((e.code === 'Space' || e.code === 'ArrowUp') && $('#split').classList.contains('show')){ e.preventDefault(); slJump(); } });
 $('#slSay').addEventListener('click', () => { if(SL.q) say(SL.q.f); });
 window.addEventListener('resize', () => { if($('#split').classList.contains('show')){ slSize(); slDraw(); } });
