@@ -159,6 +159,10 @@
   #lqOpts.face-left button { transform:rotate(90deg); }
   #lqOpts.face-right button { transform:rotate(-90deg); }
   .turn-bar { text-align:center; margin:6px 0 12px; }
+  .lq-sides { display:flex; gap:8px; margin:0 0 10px; }
+  .lq-sides[hidden] { display:none; }
+  .lq-sides button { flex:1; font-size:1rem; padding:10px 6px; margin:0; border:3px solid transparent; }
+  .lq-sides button.turn { border-color:var(--acc2); background:var(--acc2); color:#fff; }
   .btn.turn-btn { font-size:1.6rem; padding:18px 36px; background:var(--acc2); color:#fff; }
   #words.turn-left .panel { box-shadow:-14px 0 0 var(--acc2); }
   #words.turn-right .panel { box-shadow:14px 0 0 var(--acc); }
@@ -424,6 +428,7 @@
   </section>
   <section id="qletters">
     <div class="turn-bar"><button class="btn turn-btn" id="lqTurnBtn">🔄 Side mode: Off</button></div>
+    <div class="lq-sides" id="lqSides" hidden><button class="btn alt" id="lqSideL"></button><button class="btn alt" id="lqSideR"></button></div>
     <div class="panel">
       <div class="lq-modes">
         <button class="btn alt lq-mode active" data-mode="vowel">स्वर · Vowels</button>
@@ -1820,7 +1825,34 @@ $('#lqLevel').addEventListener('click', () => {
   lqEasy = !lqEasy; store.set('ne-lq-easy', lqEasy); setLvl($('#lqLevel'), lqEasy);
   lqStopRepeat(); clearTimeout(lqTimer); lqNext();
 });
-function lqScoreText(){ $('#lqScore').textContent = `Score: ${lqScore} / ${lqTotal}`; }
+// two kids (side mode): each side is a player, with its own score and its own stars
+let lqSides = {left: PROFILES[0].id, right: PROFILES[1].id}, lqSideSc = {left: {s: 0, t: 0}, right: {s: 0, t: 0}};
+try{ const sv = JSON.parse(localStorage.getItem('ne-lq-sides') || 'null'); if(sv && PROFILES.some(p => p.id === sv.left) && PROFILES.some(p => p.id === sv.right) && sv.left !== sv.right) lqSides = sv; }catch(e){}
+const profById = id => PROFILES.find(p => p.id === id);
+function starsKey(pid){ return pid === 'p1' ? 'ne-stars' : 'ne-stars@' + pid; }
+function addStarFor(pid){
+  if(pid === PID){ addStar(); return; }
+  try{ const k = starsKey(pid); localStorage.setItem(k, JSON.stringify((JSON.parse(localStorage.getItem(k) || '0') || 0) + 1)); }catch(e){}
+}
+function lqSidesUI(){
+  $('#lqSides').hidden = !lqSideOn;
+  const L = profById(lqSides.left), R = profById(lqSides.right);
+  $('#lqSideL').textContent = `⬅ ${L.icon} ${L.name} · ${lqSideSc.left.s}/${lqSideSc.left.t}`;
+  $('#lqSideR').textContent = `${R.icon} ${R.name} · ${lqSideSc.right.s}/${lqSideSc.right.t} ➡`;
+  $('#lqSideL').classList.toggle('turn', lqSideOn && lqFace === 'left');
+  $('#lqSideR').classList.toggle('turn', lqSideOn && lqFace === 'right');
+}
+function lqCycleSide(side){
+  const other = side === 'left' ? 'right' : 'left', ids = PROFILES.map(p => p.id);
+  let i = ids.indexOf(lqSides[side]);
+  do { i = (i + 1) % ids.length; } while(ids[i] === lqSides[other]);
+  lqSides[side] = ids[i]; lqSideSc[side] = {s: 0, t: 0};
+  try{ localStorage.setItem('ne-lq-sides', JSON.stringify(lqSides)); }catch(e){}
+  lqSidesUI(); lqScoreText();
+}
+$('#lqSideL').addEventListener('click', () => lqCycleSide('left'));
+$('#lqSideR').addEventListener('click', () => lqCycleSide('right'));
+function lqScoreText(){ $('#lqScore').textContent = lqSideOn ? 'Tap a name to change who plays that side' : `Score: ${lqScore} / ${lqTotal}`; lqSidesUI(); }
 function lqBurst(){
   const layer = $('#lqFx');
   for(let i = 0; i < 18; i++){
@@ -1862,9 +1894,11 @@ function lqAnswer(btn){
   if(lqLocked) return;
   lqStopRepeat();
   lqLocked = true; lqTotal++;
+  const kid = lqSideOn && lqFace ? lqFace : null;       // side mode: this answer belongs to the kid on that side
+  if(kid) lqSideSc[kid].t++;
   if(btn.dataset.v === lqCur.ch){
     btn.classList.add('right');
-    lqScore++; addStar(); lqBurst();
+    lqScore++; if(kid){ lqSideSc[kid].s++; addStarFor(lqSides[kid]); } else addStar(); lqBurst();
     lqShowLetter(lqCur.ch, 'in');
     $('#lqMsg').className = 'msg good'; $('#lqMsg').textContent = 'शाबास! ⭐ Great job';
     say('शाबास');
@@ -1897,7 +1931,7 @@ $('#lqLetter').addEventListener('click', () => $('#lqSay').click());
 
 // turn the answer buttons toward the left kid or the right kid (alternates, never back to the bottom)
 let lqFace = null;
-$('#lqTurnBtn').addEventListener('click', () => { lqSideOn = !lqSideOn; applySide(); });
+$('#lqTurnBtn').addEventListener('click', () => { lqSideOn = !lqSideOn; lqSideSc = {left: {s: 0, t: 0}, right: {s: 0, t: 0}}; applySide(); lqScoreText(); });
 
 // ---------- say-the-letter: the child says the letter, the page checks it (mic via dictation capability) ----------
 let spCur = null, spLocked = false, spDict = null, spListening = false;
