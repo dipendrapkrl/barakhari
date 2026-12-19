@@ -2127,6 +2127,10 @@ document.addEventListener('click', e => {
   nav.classList.remove('open');
   document.getElementById('menuBtn').setAttribute('aria-expanded', 'false');
 });
+// which tabs get used: counts tab opens in GoatCounter (no cookies, no personal data). Put your GoatCounter site code here to turn it on.
+const GOATCOUNTER_CODE = '';
+function track(name){ try{ window.goatcounter && window.goatcounter.count && window.goatcounter.count({path: 'tab/' + name, title: name, event: true}); }catch(_){} }
+if(GOATCOUNTER_CODE){ const g = document.createElement('script'); g.async = true; g.dataset.goatcounter = `https://${GOATCOUNTER_CODE}.goatcounter.com/count`; g.src = 'https://gc.zgo.at/count.js'; document.head.appendChild(g); }
 document.querySelectorAll('nav button[data-tab]').forEach(b=>{
   b.addEventListener('click', ()=>{
     bpStopRepeat();
@@ -2138,6 +2142,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     document.querySelectorAll('section').forEach(s=>s.classList.toggle('show', s.id===b.dataset.tab));
     document.body.classList.toggle('on-trace', b.dataset.tab === 'trace');
     store.set('ne-tab', b.dataset.tab);
+    if(!quietUntil || Date.now() > quietUntil) track(b.dataset.tab);
     if(b.dataset.tab==='writeTab') requestAnimationFrame(wrColW);
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
     if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
