@@ -3225,7 +3225,8 @@ setLvl($('#slLevel'), slEasy);
 $('#slLevel').addEventListener('click', () => { slEasy = !slEasy; store.set('ne-sl-easy', slEasy); setLvl($('#slLevel'), slEasy); slReset(); });
 const SL = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, ground: 200, size: 50, y: 0, vy: 0, level: 1, lives: 3, score: 0, speed: 160, obs: [], queue: [], since: 0, gap: 0, q: null, hold: 0, shake: 0, flash: 0, pop: null, ofs: 0};
 const SL_FLY = 64;     // how high above the ground the flying vowels are
-const SL_G = 1550, SL_V0 = 659;     // gravity and jump speed: about 0.85 s in the air, 140 px high
+// jump: Hard is about 0.85 s in the air and 140 px high; Easy floats longer (1 s, 160 px)
+const slG = () => slEasy ? 1280 : 1550, slV0 = () => slEasy ? 640 : 659;
 function slBeep(f1, f2, dur, vol){
   try{ popCtx = popCtx || new (window.AudioContext || window.webkitAudioContext)(); const c = popCtx; if(c.state === 'suspended') c.resume();
     const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'square';
@@ -3272,14 +3273,17 @@ function slStart(){
 }
 function slJump(){
   if(SL.state === 'idle' || SL.state === 'over'){ slStart(); return; }
-  if(SL.y <= 0.5){ SL.vy = SL_V0; try{ navigator.vibrate && navigator.vibrate(8); }catch(_){} }
+  if(SL.y <= 0.5){ SL.vy = slV0(); SL.lastJump = performance.now(); try{ navigator.vibrate && navigator.vibrate(8); }catch(_){} }
+  else SL.buf = performance.now();      // pressed a moment too early: jump again as soon as it lands
 }
 function slStop(){ if(SL.state === 'run') slReset(); }
 function slLoop(now){
   if(SL.state !== 'run') return;
   const dt = Math.min(0.033, (now - SL.last) / 1000); SL.last = now;
   SL.ofs = (SL.ofs + SL.speed * dt) % 40;
-  SL.vy -= SL_G * dt; SL.y = Math.max(0, SL.y + SL.vy * dt); if(SL.y === 0 && SL.vy < 0) SL.vy = 0;
+  const wasAir = SL.y > 0;
+  SL.vy -= slG() * dt; SL.y = Math.max(0, SL.y + SL.vy * dt); if(SL.y === 0 && SL.vy < 0) SL.vy = 0;
+  if(wasAir && SL.y === 0 && now - (SL.buf || 0) < 150){ SL.vy = slV0(); SL.lastJump = now; SL.buf = 0; }
   const px = SL.W * 0.16, bw = 52;
   if(SL.hold > 0) SL.hold -= dt;
   // spawn the next vowel of the wave once the last one is far enough ahead
@@ -3291,8 +3295,11 @@ function slLoop(now){
   for(const o of SL.obs){
     o.x -= SL.speed * dt;
     // a flying vowel is hit by jumping up into it (the runner passes underneath on the ground); a ground vowel is hit by not jumping over it
-    const vert = o.fly ? (SL.y + SL.size - 6 > SL_FLY + 8 && SL.y < SL_FLY + bw - 8) : SL.y < bw - 14;
-    if(!o.hit && o.x < px + SL.size - 12 && o.x + bw - 12 > px + 12 && vert){           // touching the runner
+    const vert = o.fly ? (SL.y + SL.size - 6 > SL_FLY + 8 && SL.y < SL_FLY + bw - 8) : SL.y < (slEasy && o.correct ? bw + 45 : bw - 14);      // Easy: even a jump that only skims over the right vowel collects it
+    const sh = slEasy ? 18 : 12;       // Easy: the touching area is smaller, so near misses count as misses
+    if(!o.hit && !o.safe && o.x < px + SL.size - sh && o.x + bw - sh > px + sh && vert){           // touching the runner
+      // Easy: a jump that started just before touching still counts as clearing it
+      if(slEasy && !o.fly && !o.correct && now - (SL.lastJump || 0) < 220){ o.safe = true; continue; }
       o.hit = true;
       if(o.correct) slRight(o); else slWrong(o);
     }
