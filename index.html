@@ -3316,7 +3316,8 @@ function slLoop(now){
   }
   // the right vowel went past without being touched: same question again
   const missed = SL.obs.find(o => o.correct && !o.hit && o.x + bw < px - 6);
-  if(missed){ SL.obs = []; SL.queue = []; $('#slMsg').className = 'msg bad'; $('#slMsg').textContent = `It was ${SL.q.v}. Try again!`; SL.hold = 0.6; slWave(); }
+  if(missed){ try{ navigator.vibrate && navigator.vibrate([70, 50, 70]); }catch(_){}      // a double buzz: you missed the right vowel
+    SL.obs = []; SL.queue = []; $('#slMsg').className = 'msg bad'; $('#slMsg').textContent = `It was ${SL.q.v}. Try again!`; SL.hold = 0.6; slWave(); }
   SL.obs = SL.obs.filter(o => !o.hit && o.x > -80);
   if(SL.state === 'run' && !SL.queue.length && !SL.obs.length && SL.hold <= 0){ slWave(); }
   if(SL.shake > 0) SL.shake -= dt; if(SL.flash > 0) SL.flash -= dt; if(SL.pop){ SL.pop.t += dt; if(SL.pop.t > 1.2) SL.pop = null; }
