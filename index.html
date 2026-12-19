@@ -1936,7 +1936,7 @@ function spSetup(d){
     $('#spMsg').className = 'msg bad';
     $('#spMsg').textContent = (code === 'not-allowed' || code === 'service-not-allowed') ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.'
       : code === 'no-speech' ? 'I did not hear anything. Press the mic and say the letter.' : code === 'audio-capture' ? 'No microphone was found.' : code === 'network' ? 'The speech service needs the internet.' : 'Could not listen. Press the mic and try again.';
-    if(code === 'no-result') $('#spMsg').textContent = 'I could not catch that. Press the mic, wait for "Listening", then say the letter.';
+    if(String(code).startsWith('no-result')) $('#spMsg').textContent = 'I could not catch that. Press the mic, wait for "Listening", then say the letter.';
     $('#spState').textContent = '(' + code + ')';
   });
   spDict.onState(({state}) => {
@@ -1948,11 +1948,19 @@ function spSetup(d){
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR) return null;
   const cb = {final: () => {}, partial: () => {}, state: () => {}, error: () => {}};
-  const langs = ['hi-IN', 'ne-NP']; let li = 0, rec = null;   // Hindi first: it returns Devanagari reliably; ne-NP often answers in English words
+  const langs = ['hi-IN', 'ne-NP']; let li = 0, rec = null, retried = false;   // Hindi first: it returns Devanagari reliably; ne-NP often answers in English words
   const begin = () => {
     let got = false, failed = false; rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
-    rec.onstart = () => cb.state({state: 'listening'});
-    rec.onend = () => { cb.state({state: 'idle'}); if(!got && !failed) cb.error('no-result'); };
+    const t0 = Date.now(), trail = []; const mark = n => trail.push(n + ' ' + ((Date.now() - t0) / 1000).toFixed(1));
+    ['audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend', 'nomatch'].forEach(n => { rec['on' + n] = () => mark(n); });
+    rec.onstart = () => { mark('start ' + langs[li]); cb.state({state: 'listening'}); };
+    rec.onend = () => {
+      mark('end'); cb.state({state: 'idle'});
+      if(!got && !failed){
+        if(li < langs.length - 1 && !retried){ retried = true; li++; try{ begin(); }catch(_){ cb.error('no-result'); } return; }   // nothing heard: try the other language once
+        cb.error('no-result ' + trail.join(' · '));
+      }
+    };
     rec.onerror = e => { failed = true;
       if(e.error === 'language-not-supported' && li < langs.length - 1){ li++; try{ begin(); }catch(_){} return; }
       cb.state({state: 'idle'}); cb.error(e.error);
@@ -1968,7 +1976,7 @@ function makeWebSpeech(){
   };
   return {
     onFinal: f => { cb.final = f; }, onPartial: f => { cb.partial = f; }, onState: f => { cb.state = f; }, onError: f => { cb.error = f; },
-    start: () => new Promise((res, rej) => { try{ stopAllSound(); begin(); res(); }catch(e){ rej(e); } }),
+    start: () => new Promise((res, rej) => { try{ stopAllSound(); li = 0; retried = false; begin(); res(); }catch(e){ rej(e); } }),
   };
 }
 (window.claude && window.claude.use ? window.claude.use('dictation').catch(() => null) : Promise.resolve(null))
