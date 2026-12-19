@@ -130,8 +130,9 @@
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
   #split { touch-action:none; }
-  #split .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:nowrap; }
-  #split .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 10px; font-size:.9rem; white-space:nowrap; margin:0; }
+  #split .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+  #split .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 8px; font-size:.85rem; white-space:nowrap; margin:0; }
+  #split .panel > div:first-child .lvlBtn { width:104px; margin:0; }
   .prompt.eq { display:flex; justify-content:center; align-items:center; gap:2.5vw; font-size:min(14vw,4.2rem); flex-wrap:nowrap; }
   .prompt.eq .op { color:var(--muted); font-size:.6em; }
   .prompt.eq .c { color:var(--acc3); } .prompt.eq .r { color:var(--ink); }
