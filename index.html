@@ -2128,7 +2128,7 @@ document.addEventListener('click', e => {
   document.getElementById('menuBtn').setAttribute('aria-expanded', 'false');
 });
 // which tabs get used: counts tab opens in GoatCounter (no cookies, no personal data). Put your GoatCounter site code here to turn it on.
-const GOATCOUNTER_CODE = '';
+const GOATCOUNTER_CODE = 'barakhari';
 function track(name){ try{ window.goatcounter && window.goatcounter.count && window.goatcounter.count({path: 'tab/' + name, title: name, event: true}); }catch(_){} }
 if(GOATCOUNTER_CODE){ const g = document.createElement('script'); g.async = true; g.dataset.goatcounter = `https://${GOATCOUNTER_CODE}.goatcounter.com/count`; g.src = 'https://gc.zgo.at/count.js'; document.head.appendChild(g); }
 document.querySelectorAll('nav button[data-tab]').forEach(b=>{
