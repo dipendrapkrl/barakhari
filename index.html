@@ -1700,7 +1700,7 @@ let playToken = 0, activeOnStep = null;
 // Letters and syllables keep using the recorded voices; only whole words use this. It loads in the background, and until it is ready (or if it
 // fails, or the device is offline) words are read syllable by syllable as before.
 const SAK_URL = 'https://nikithamal.github.io/Sakhiya/sakhiya.js', SAK_MODEL = 'sakhiya-2-lite';
-let sakOn = store.get('ne-sak', true), sakVoice = null, sakState = 'idle', sakTok = 0;
+let sakOn = store.get('ne-sak', true), sakVoice = null, sakState = 'idle', sakTok = 0, sakBusyUntil = 0, sakPlaying = false;
 function sakEnsure(){
   if(!sakOn || sakState !== 'idle' || navigator.onLine === false) return;
   sakState = 'loading';
@@ -1716,13 +1716,21 @@ function sayWhole(text, parts, gap, onStep, rate, overlap){
   if(Date.now() < quietUntil) return;
   if(!(sakOn && sakVoice && !stretching())){ sakEnsure(); return sayParts(parts, gap, onStep, rate, overlap); }
   cancelSound(); const my = sakTok; activeOnStep = onStep;
-  const est = Math.max(900, 300 * [...text].length), t0 = Date.now(); let failed = false;
-  if(onStep) parts.forEach((_, i) => setTimeout(() => { if(my === sakTok) onStep(i); }, est * i / parts.length));
-  const finish = () => { if(my !== sakTok || failed) return; if(onStep) onStep(-1); if(activeOnStep === onStep) activeOnStep = null; };
-  try{
-    Promise.resolve(sakVoice.play(text)).then(() => setTimeout(finish, Math.max(0, est - (Date.now() - t0))))
-      .catch(() => { failed = true; if(my === sakTok) sayParts(parts, gap, onStep, rate, overlap); });
-  }catch(e){ failed = true; sayParts(parts, gap, onStep, rate, overlap); }
+  // never let two Sakhiya sounds overlap: if the previous word is still playing, the newest request starts when it ends
+  const busy = () => sakPlaying || Date.now() < sakBusyUntil;
+  const est = Math.max(900, 300 * [...text].length); let failed = false;
+  const go = () => {
+    if(my !== sakTok) return;
+    const t0 = Date.now(); sakBusyUntil = t0 + est; sakPlaying = true; const give = setTimeout(() => { sakPlaying = false; }, 20000);
+    if(onStep) parts.forEach((_, i) => setTimeout(() => { if(my === sakTok) onStep(i); }, est * i / parts.length));
+    const finish = () => { if(my !== sakTok || failed) return; if(onStep) onStep(-1); if(activeOnStep === onStep) activeOnStep = null; };
+    try{
+      Promise.resolve(sakVoice.play(text)).then(() => { clearTimeout(give); sakPlaying = false; sakBusyUntil = Math.max(Date.now(), t0 + est * 0.6); setTimeout(finish, Math.max(0, est - (Date.now() - t0))); })
+        .catch(() => { clearTimeout(give); sakPlaying = false; failed = true; sakBusyUntil = 0; if(my === sakTok) sayParts(parts, gap, onStep, rate, overlap); });
+    }catch(e){ failed = true; sakBusyUntil = 0; sayParts(parts, gap, onStep, rate, overlap); }
+  };
+  const tryGo = () => { if(my !== sakTok) return; if(busy()) setTimeout(tryGo, 60); else go(); };
+  tryGo();
 }
 function setSakBtn(){ const b = $('#sakBtn'); if(b){ b.textContent = '🗣 Whole-word voice: ' + (sakOn ? 'On' : 'Off'); } }
 function cancelSound(){
