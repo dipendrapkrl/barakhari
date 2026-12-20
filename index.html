@@ -3521,7 +3521,7 @@ function slDraw(){
 let mzEasy = store.get('ne-mz-easy', true), mzBest = store.get('ne-mz-best', 0);
 setLvl($('#mzLevel'), mzEasy);
 $('#mzLevel').addEventListener('click', () => { mzEasy = !mzEasy; store.set('ne-mz-easy', mzEasy); setLvl($('#mzLevel'), mzEasy); mzReset(); });
-const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false, swx: 0, popped: false, exitT: 0, tapped: null, tapT: 0, mv: null, dir: -1, want: -1, exitOK: false, sw: null, msgHint: false, sayTok: 0};
+const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false, swx: 0, popped: false, exitT: 0, tapped: null, tapT: 0, push: 0, sw: null, msgHint: false, sayTok: 0};
 const MZ_TOP = 56;
 const mzLift = () => 0;
 const mzCx = c => MZ.ox + (c + 0.5) * MZ.cs, mzCy = r => MZ.oy + (r + 1.5) * MZ.cs;
@@ -3568,7 +3568,7 @@ function mzNew(){
   MZ.sc = Math.floor(Math.random() * MZ.cols); mzHome(); mzLayout();
   MZ.phase = 'play'; MZ.hit = -1; MZ.msg = ''; MZ.stepT = 0;
 }
-function mzHome(){ MZ.mv = null; MZ.dir = -1; MZ.want = -1; MZ.exitOK = false; MZ.msgHint = false;  MZ.c = MZ.sc; MZ.r = MZ.rows - 1; MZ.vis = new Set([MZ.r + ',' + MZ.c]); MZ.px = mzCx(MZ.c); MZ.py = mzCy(MZ.r); }
+function mzHome(){ MZ.push = 0; MZ.msgHint = false;  MZ.c = MZ.sc; MZ.r = MZ.rows - 1; MZ.vis = new Set([MZ.r + ',' + MZ.c]); MZ.px = mzCx(MZ.c); MZ.py = mzCy(MZ.r); }
 function mzReset(){
   cancelAnimationFrame(MZ.raf); MZ.raf = 0;
   Object.assign(MZ, {state: 'idle', level: 1, lives: 3, score: 0, parts: [], shake: 0, flash: 0, ptr: null});
@@ -3600,29 +3600,42 @@ function mzSayBoth(){      // consonant first, then the vowel
   const tok = ++MZ.sayTok; say(MZ.q.c);
   setTimeout(() => { if(tok === MZ.sayTok && MZ.state === 'run') say(MZ.q.v); }, 1000);
 }
-function mzMoveTo(tc, tr, d){
-  MZ.mv = {fc: MZ.c, fr: MZ.r, tc, tr, t: 0}; MZ.dir = d; if(d === 1) MZ.face = 1; else if(d === 3) MZ.face = -1;
-  if(MZ.msgHint){ MZ.msg = ''; MZ.msgHint = false; }
+function mzCell(){
+  return [Math.max(0, Math.min(MZ.rows - 1, Math.round((MZ.py - MZ.oy) / MZ.cs - 1.5))), Math.max(0, Math.min(MZ.cols - 1, Math.round((MZ.px - MZ.ox) / MZ.cs - 0.5)))];
 }
-function mzTry(d){
-  if(d < 0 || !mzCan(MZ.c, MZ.r, d)) return false;
-  if(d === 0 && MZ.r === 0){ if(!MZ.exitOK) return false; MZ.exitOK = false; }
-  mzMoveTo(MZ.c + (d === 1 ? 1 : d === 3 ? -1 : 0), MZ.r + (d === 0 ? -1 : d === 2 ? 1 : 0), d); return true;
+function mzEnterExit(){
+  MZ.walkT = 0.3; MZ.r = -1; MZ.push = 0; MZ.sw = null; MZ.vis.add(MZ.r + ',' + MZ.c); mzArrive();
 }
-function mzChoose(){      // at a cell centre: turn to the wanted direction if open, else keep going, else stop
-  if(MZ.want >= 0 && mzTry(MZ.want)){ MZ.want = -1; return; }
-  if(MZ.want === 0 && MZ.r === 0 && !MZ.exitOK && mzCan(MZ.c, 0, 0)){ MZ.msg = 'Swipe up again to go in'; MZ.msgCol = '#7cf0a8'; MZ.msgHint = true; MZ.dir = -1; MZ.want = -1; return; }
-  if(MZ.dir >= 0 && mzTry(MZ.dir)) return;
-  if(MZ.dir >= 0 || MZ.want >= 0){
-    const door = MZ.r === 0 && MZ.exits.some(e => e.c === MZ.c);
-    if(door && (MZ.dir === 0 || MZ.want === 0)){ MZ.msg = 'Swipe up again to go in'; MZ.msgCol = '#7cf0a8'; MZ.msgHint = true; }
-    else if(MZ.dir >= 0){ try{ navigator.vibrate && navigator.vibrate(12); }catch(_){} }
+// the person follows the finger: finger movement is applied along the corridor it is in, and turns are forgiving near a junction
+function mzMoveBy(dx, dy){
+  const cs = MZ.cs, tol = cs * 0.34, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)); let pushed = false, moved = false;
+  for(const ax of (Math.abs(dx) >= Math.abs(dy) ? ['x', 'y'] : ['y', 'x'])){
+    const amt = ax === 'x' ? dx : dy; if(!amt) continue;
+    const [r, c] = mzCell();
+    if(ax === 'x'){
+      const off = mzCy(r) - MZ.py; if(Math.abs(off) > tol) continue;
+      MZ.py += Math.sign(off) * Math.min(Math.abs(off), Math.abs(amt));
+      let j = cl(Math.floor((MZ.px - MZ.ox) / cs), 0, MZ.cols - 1), nx = MZ.px;
+      if(amt > 0){ while(j < MZ.cols - 1 && !MZ.grid[r][j].e) j++; nx = Math.min(MZ.px + amt, Math.max(mzCx(j), MZ.px)); }
+      else { while(j > 0 && !MZ.grid[r][j].w) j--; nx = Math.max(MZ.px + amt, Math.min(mzCx(j), MZ.px)); }
+      if(nx !== MZ.px){ MZ.face = nx > MZ.px ? 1 : -1; MZ.px = nx; moved = true; }
+    } else {
+      const off = mzCx(c) - MZ.px; if(Math.abs(off) > tol) continue;
+      MZ.px += Math.sign(off) * Math.min(Math.abs(off), Math.abs(amt));
+      let j = cl(Math.floor((MZ.py - MZ.oy) / cs - 1), 0, MZ.rows - 1), ny = MZ.py;
+      if(amt > 0){ while(j < MZ.rows - 1 && !MZ.grid[j][c].s) j++; ny = Math.min(MZ.py + amt, Math.max(mzCy(j), MZ.py)); }
+      else {
+        while(j > 0 && !MZ.grid[j][c].n) j--; const lim = Math.min(mzCy(j), MZ.py); ny = Math.max(MZ.py + amt, lim);
+        if(j === 0 && MZ.exits.some(e => e.c === c)){ const rest = ny - (MZ.py + amt); if(rest > 0 && Math.abs(MZ.py - mzCy(0)) < 1){ MZ.push += rest; pushed = true; } }
+      }
+      if(ny !== MZ.py){ MZ.py = ny; moved = true; }
+    }
   }
-  MZ.dir = -1; MZ.want = -1;
-}
-function mzSwipe(d){
-  MZ.want = d;
-  if(!MZ.mv && d === 0 && MZ.r === 0) MZ.exitOK = true;     // a fresh swipe up while standing under a door goes through it
+  if(!pushed) MZ.push = 0;
+  if(moved) MZ.walkT = 0.12;
+  const [r, c] = mzCell(); MZ.r = r; MZ.c = c;
+  if(Math.hypot(MZ.px - mzCx(c), MZ.py - mzCy(r)) < cs * 0.2) MZ.vis.add(r + ',' + c);
+  if(MZ.push >= cs * 0.7) mzEnterExit();      // dragging on up past the door goes through it
 }
 function mzArrive(){
   const k = MZ.exits.findIndex(e => e.c === MZ.c), e = MZ.exits[k]; MZ.hit = k; MZ.phase = e.ok ? 'win' : 'lose'; MZ.pt = 0; MZ.ptr = null;
@@ -3639,15 +3652,7 @@ function mzLoop(now){
   if(MZ.state !== 'run') return;
   const dt = Math.min(0.033, (now - MZ.last) / 1000); MZ.last = now; const opx = MZ.px;
   if(MZ.phase === 'play'){
-    const spd = mzEasy ? 3.6 : 4.6;
-    if(MZ.mv){
-      MZ.mv.t += dt * spd; const m = MZ.mv, k = Math.min(1, m.t);
-      MZ.px = mzCx(m.fc) + (mzCx(m.tc) - mzCx(m.fc)) * k; MZ.py = mzCy(m.fr) + (mzCy(m.tr) - mzCy(m.fr)) * k; MZ.walkT = 0.15;
-      if(m.t >= 1){
-        MZ.c = m.tc; MZ.r = m.tr; MZ.mv = null; MZ.vis.add(MZ.r + ',' + MZ.c);
-        if(MZ.r === -1){ MZ.walkT = 0.3; mzArrive(); } else mzChoose();
-      }
-    } else mzChoose();
+    // the person moves only while the finger moves
   } else {
     MZ.pt += dt;
     if(MZ.phase === 'win' && MZ.pt >= 0.45 && !MZ.popped){
@@ -3658,7 +3663,7 @@ function mzLoop(now){
   }
   if(MZ.walkT > 0) MZ.walkT -= dt;
   if(MZ.tapT > 0){ MZ.tapT -= dt; if(MZ.tapT <= 0) MZ.tapped = null; }
-  const tx = mzCx(MZ.c), ty = mzCy(MZ.r), k = Math.min(1, dt * 11); if(!MZ.mv){ MZ.px += (tx - MZ.px) * k; MZ.py += (ty - MZ.py) * k; }
+  const tx = mzCx(MZ.c), ty = mzCy(MZ.r), k = Math.min(1, dt * 11); if(MZ.phase !== 'play'){ MZ.px += (tx - MZ.px) * k; MZ.py += (ty - MZ.py) * k; }
   MZ.swx += ((opx - MZ.px) * 5 - MZ.swx) * Math.min(1, dt * 8); MZ.swx = Math.max(-14, Math.min(14, MZ.swx));
   for(const p of MZ.parts){ p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } MZ.parts = MZ.parts.filter(p => p.t < p.life);
   if(MZ.shake > 0) MZ.shake -= dt; if(MZ.flash > 0) MZ.flash -= dt;
@@ -3696,6 +3701,7 @@ function mzDraw(){
       g.fillStyle = hit ? (e.ok ? '#7cf0a8' : '#ff8a8a') : tp ? '#ffe9a8' : '#fff'; g.beginPath(); g.roundRect(x + 4, y + 6, cs - 8, cs - 10, 10); g.fill();
       g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(cs * 0.52)}px system-ui, sans-serif`; g.fillText(e.f, x + cs / 2, y + cs / 2 + 2);
     });
+    if(MZ.push > 0 && MZ.phase === 'play'){ g.strokeStyle = '#7cf0a8'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(mzCx(MZ.c), mzCy(-1), cs * 0.45, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, MZ.push / (cs * 0.7))); g.stroke(); }
     // the hero: a little person floating with two balloons, one for the consonant and one for the vowel
     const u = cs / 48, walking = MZ.walkT > 0, ph = walking ? Math.sin(performance.now() / 70) : 0, bob = walking ? -Math.abs(ph) * 1.5 * u : Math.sin(performance.now() / 600) * 1.5 * u;
     g.save(); g.translate(MZ.px, MZ.py + 6 * u + bob);
@@ -3741,7 +3747,7 @@ function mzDraw(){
     g.fillStyle = 'rgba(14,12,40,.78)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
     if(MZ.state === 'paused'){ g.fillText('Paused', W / 2, H / 2 - 10); g.font = '600 18px system-ui, sans-serif'; g.fillText('Tap to continue', W / 2, H / 2 + 22); }
     else if(MZ.state === 'over'){ g.fillText('Game over', W / 2, H / 2 - 40); g.font = '600 18px system-ui, sans-serif'; g.fillText(`Answer: ${MZ.q.f}`, W / 2, H / 2 - 10); g.fillText(`Score ${MZ.score} · Best ${mzBest}`, W / 2, H / 2 + 18); g.fillText('Tap to play again', W / 2, H / 2 + 48); }
-    else { g.fillText('Tap to start', W / 2, H / 2 - 54); g.font = '600 16px system-ui, sans-serif'; g.fillText('Swipe to send the hero flying that way', W / 2, H / 2 - 20); g.fillText('One balloon is a consonant, one is a vowel', W / 2, H / 2 + 6); g.fillText('Reach the letter they make together', W / 2, H / 2 + 32); g.fillText('Watch out for dead ends!', W / 2, H / 2 + 58); }
+    else { g.fillText('Tap to start', W / 2, H / 2 - 54); g.font = '600 16px system-ui, sans-serif'; g.fillText('Drag your finger to fly the hero', W / 2, H / 2 - 20); g.fillText('One balloon is a consonant, one is a vowel', W / 2, H / 2 + 6); g.fillText('Reach the letter they make together', W / 2, H / 2 + 32); g.fillText('Watch out for dead ends!', W / 2, H / 2 + 58); }
   }
   g.restore();
 }
@@ -3764,9 +3770,9 @@ $('#maze').addEventListener('pointerdown', e => {
 });
 window.addEventListener('pointermove', e => {
   if(!MZ.sw || MZ.state !== 'run' || MZ.phase !== 'play') return;
-  const r = $('#mzCanvas').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, dx = x - MZ.sw.x, dy = y - MZ.sw.y;
-  if(Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
-  mzSwipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy < 0 ? 0 : 2)); MZ.sw = {x, y};
+  const r = $('#mzCanvas').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const dx = x - MZ.sw.x, dy = y - MZ.sw.y; MZ.sw = {x, y};
+  mzMoveBy(dx, dy);
 });
 window.addEventListener('pointerup', () => { MZ.sw = null; });
 window.addEventListener('pointercancel', () => { MZ.sw = null; });
