@@ -3608,19 +3608,19 @@ function mzEnterExit(){
 }
 // the person follows the finger: finger movement is applied along the corridor it is in, and turns are forgiving near a junction
 function mzMoveBy(dx, dy){
-  const cs = MZ.cs, tol = cs * 0.34, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)); let pushed = false, moved = false;
-  for(const ax of (Math.abs(dx) >= Math.abs(dy) ? ['x', 'y'] : ['y', 'x'])){
-    const amt = ax === 'x' ? dx : dy; if(!amt) continue;
+  const cs = MZ.cs, tol = cs * 0.4, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)); let pushed = false, moved = false;
+  // move along one axis; only possible when lined up with that corridor. Returns false if not lined up.
+  const step = (ax, amt) => {
     const [r, c] = mzCell();
     if(ax === 'x'){
-      const off = mzCy(r) - MZ.py; if(Math.abs(off) > tol) continue;
+      const off = mzCy(r) - MZ.py; if(Math.abs(off) > tol) return false;
       MZ.py += Math.sign(off) * Math.min(Math.abs(off), Math.abs(amt));
       let j = cl(Math.floor((MZ.px - MZ.ox) / cs), 0, MZ.cols - 1), nx = MZ.px;
       if(amt > 0){ while(j < MZ.cols - 1 && !MZ.grid[r][j].e) j++; nx = Math.min(MZ.px + amt, Math.max(mzCx(j), MZ.px)); }
       else { while(j > 0 && !MZ.grid[r][j].w) j--; nx = Math.max(MZ.px + amt, Math.min(mzCx(j), MZ.px)); }
       if(nx !== MZ.px){ MZ.face = nx > MZ.px ? 1 : -1; MZ.px = nx; moved = true; }
     } else {
-      const off = mzCx(c) - MZ.px; if(Math.abs(off) > tol) continue;
+      const off = mzCx(c) - MZ.px; if(Math.abs(off) > tol) return false;
       MZ.px += Math.sign(off) * Math.min(Math.abs(off), Math.abs(amt));
       let j = cl(Math.floor((MZ.py - MZ.oy) / cs - 1), 0, MZ.rows - 1), ny = MZ.py;
       if(amt > 0){ while(j < MZ.rows - 1 && !MZ.grid[j][c].s) j++; ny = Math.min(MZ.py + amt, Math.max(mzCy(j), MZ.py)); }
@@ -3630,6 +3630,32 @@ function mzMoveBy(dx, dy){
       }
       if(ny !== MZ.py){ MZ.py = ny; moved = true; }
     }
+    return true;
+  };
+  // corner help: the finger wants to turn but the person is not yet at the junction, so it
+  // slides along its corridor toward the nearest opening in the wanted direction
+  const assist = (ax, amt) => {
+    const [r, c] = mzCell(); let best = null, bd = 1e9;
+    if(ax === 'x'){        // wants to go sideways while in a vertical corridor: look for a row with an opening
+      for(let j = r - 1; j <= r + 1; j++){
+        if(j < 0 || j >= MZ.rows) continue; const w = MZ.grid[j][c];
+        if(!(amt > 0 ? (!w.e && c < MZ.cols - 1) : (!w.w && c > 0))) continue;
+        const d = Math.abs(mzCy(j) - MZ.py); if(d <= cs * 0.95 && d < bd){ bd = d; best = mzCy(j); }
+      }
+      if(best !== null) step('y', Math.sign(best - MZ.py) * Math.min(Math.abs(amt), Math.abs(best - MZ.py)));
+    } else {
+      for(let j = c - 1; j <= c + 1; j++){
+        if(j < 0 || j >= MZ.cols) continue; const w = MZ.grid[r][j];
+        if(!(amt > 0 ? (!w.s && r < MZ.rows - 1) : (!w.n && r > 0))) continue;
+        const d = Math.abs(mzCx(j) - MZ.px); if(d <= cs * 0.95 && d < bd){ bd = d; best = mzCx(j); }
+      }
+      if(best !== null) step('x', Math.sign(best - MZ.px) * Math.min(Math.abs(amt), Math.abs(best - MZ.px)));
+    }
+  };
+  const px0 = MZ.px, py0 = MZ.py;
+  for(const ax of (Math.abs(dx) >= Math.abs(dy) ? ['x', 'y'] : ['y', 'x'])){
+    const amt = ax === 'x' ? dx : dy; if(!amt) continue;
+    if(!step(ax, amt)) assist(ax, amt);
   }
   if(!pushed) MZ.push = 0;
   if(moved) MZ.walkT = 0.12;
