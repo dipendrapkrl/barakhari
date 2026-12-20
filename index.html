@@ -145,10 +145,10 @@
   .btn.alt { background:#cfc6dd; color:var(--ink); }
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
-  #split, #zap, #maze { touch-action:none; }
-  #zap .panel > div:first-child, #maze .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
-  #zap .panel > div:first-child .btn:not(.lvlBtn), #maze .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 8px; font-size:.85rem; white-space:nowrap; margin:0; }
-  #zap .panel > div:first-child .lvlBtn, #maze .panel > div:first-child .lvlBtn { width:104px; margin:0; }
+  #split, #maze { touch-action:none; }
+  #maze .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+  #maze .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 8px; font-size:.85rem; white-space:nowrap; margin:0; }
+  #maze .panel > div:first-child .lvlBtn { width:104px; margin:0; }
   #split .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
   #split .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 8px; font-size:.85rem; white-space:nowrap; margin:0; }
   #split .panel > div:first-child .lvlBtn { width:104px; margin:0; }
@@ -350,7 +350,6 @@
   <button data-tab="ladder">🪜 शब्द सिँढी · Word Ladder</button>
   <button data-tab="quiz">खेल · Quiz</button>
   <button data-tab="split">🦖 अक्षर छुट्याऊ · Split the Letter</button>
-  <button data-tab="zap">🚀 स्वर हान · Zap the Vowel</button>
   <button data-tab="maze">🧭 भुलभुलैया · Vowel Maze</button>
   <div class="menu-h">Numbers · संख्या</div>
   <button data-tab="nums">संख्या · Numbers</button>
@@ -536,15 +535,6 @@
       <div><button class="btn alt" id="mzSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="mzLevel"></button></div>
       <div style="position:relative">
         <canvas id="mzCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#14123a;touch-action:none"></canvas>
-      </div>
-    </div>
-  </section>
-  <section id="zap">
-    <div class="panel">
-      <div><button class="btn alt" id="zpSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="zpLevel"></button></div>
-      <div style="position:relative">
-        <canvas id="zpCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#14123a;touch-action:none"></canvas>
-        <div class="msg" id="zpMsg" style="position:absolute;left:0;right:0;top:104px;margin:0;pointer-events:none"></div>
       </div>
     </div>
   </section>
@@ -1564,7 +1554,7 @@ const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Mat
 // three players: stars, best scores, saved sentences and the Easy/Hard choices are kept separately for each.
 // Player 1 keeps the plain keys (so anything saved before players existed stays with player 1); players 2 and 3 use key@p2 / key@p3.
 const PROFILE_DEFAULTS = [{id: 'p1', name: 'Player 1', icon: '🦖'}, {id: 'p2', name: 'Player 2', icon: '🦄'}, {id: 'p3', name: 'Player 3', icon: '🚀'}];
-const PER_PROFILE = new Set(['ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-zp-best', 'ne-zp-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner']);
+const PER_PROFILE = new Set(['ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner']);
 let PROFILES = PROFILE_DEFAULTS, PID = 'p1';
 try{
   const saved = JSON.parse(localStorage.getItem('ne-profiles') || 'null');
@@ -2268,7 +2258,6 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
   b.addEventListener('click', ()=>{
     bpStopRepeat();
     if(b.dataset.tab !== 'split') slStop();
-    if(b.dataset.tab !== 'zap') zpStop();
     if(b.dataset.tab !== 'maze') mzStop();
     ctLeave();
     if(b.dataset.tab !== 'qletters'){ lqStopRepeat(); clearTimeout(lqTimer); try{ speechSynthesis.cancel(); }catch(e){} }
@@ -2282,7 +2271,6 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     if(b.dataset.tab==='writeTab') requestAnimationFrame(wrColW);
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
     if(b.dataset.tab==='split'){ slReset(); }
-    if(b.dataset.tab==='zap'){ zpReset(); }
     if(b.dataset.tab==='maze'){ mzReset(); }
     if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
     if(b.dataset.tab==='catch') ctEnter();
@@ -3523,169 +3511,6 @@ function slDraw(){
   g.restore();
   $('#slScore').textContent = `Score: ${SL.score} · Best: ${slBest}`;
 }
-
-// ---------- Zap the Vowel: vowels fall; tap the wrong ones to zap them; let the right one reach the consonant and they merge ----------
-let zpEasy = store.get('ne-zp-easy', true), zpBest = store.get('ne-zp-best', 0);
-setLvl($('#zpLevel'), zpEasy);
-$('#zpLevel').addEventListener('click', () => { zpEasy = !zpEasy; store.set('ne-zp-easy', zpEasy); setLvl($('#zpLevel'), zpEasy); zpReset(); });
-const ZP = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, ground: 200, top: 104, bw: 52, level: 1, lives: 3, score: 0, speed: 60, obs: [], queue: [], since: 0, gap: 1, q: null, filled: false, hold: 0, shake: 0, flash: 0, parts: [], beams: [], cx: 150, phase: 'play', pt: 0, lastTap: 0, lastHit: true, fromX: 0};
-const zpBase = () => zpEasy ? 60 : 85, zpCap = () => zpEasy ? 110 : 150;
-function zpSize(){
-  const cv = $('#zpCanvas'); cv.style.height = '250px'; const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
-  if(!r.width) return;
-  cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 30)) + 'px';
-  const over = document.documentElement.scrollHeight - innerHeight; if(over > 0) cv.style.height = Math.max(200, parseFloat(cv.style.height) - over) + 'px';
-  const r2 = cv.getBoundingClientRect();
-  ZP.W = r2.width; ZP.H = r2.height; ZP.ground = ZP.H - 14; ZP.cx = ZP.W / 2;
-  cv.width = Math.round(ZP.W * dpr); cv.height = Math.round(ZP.H * dpr); cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-function zpQuestion(){
-  const pick = rand(qPool(zpEasy)), vi = MATRAS.indexOf(pick.m), v = CHART_VOWELS[vi];
-  ZP.q = {c: pick.c.ch, v: v.v, vi, f: pick.f}; ZP.filled = false;
-}
-function zpWave(){
-  const v = CHART_VOWELS[ZP.q.vi], n = zpEasy ? 3 : 5;
-  ZP.queue = shuffle([v, ...distinctPick(CHART_VOWELS.filter(x => x !== v), [v.v], n, x => x.v)]).map(x => ({v: x.v, correct: x === v}));
-  ZP.since = 0; ZP.gap = 0.4;
-}
-function zpSpawn(){
-  const it = ZP.queue.shift(), bw = ZP.bw; let x = 0;
-  for(let k = 0; k < 8; k++){ x = 8 + Math.random() * (ZP.W - bw - 16); if(!ZP.obs.some(o => o.y < ZP.top + bw + 30 && Math.abs(o.x - x) < bw + 8)) break; }
-  ZP.obs.push(Object.assign({x, y: ZP.top}, it));      // they appear just below the target letter
-}
-function zpBoom(x, y, col, n){ for(let i = 0; i < n; i++){ const a = Math.random() * 6.283, sp = 60 + Math.random() * 160; ZP.parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.6 + Math.random() * 0.4, t: 0, col, r: 2 + Math.random() * 3}); } }
-function zpReset(){
-  cancelAnimationFrame(ZP.raf); ZP.raf = 0;
-  Object.assign(ZP, {state: 'idle', level: 1, lives: 3, score: 0, obs: [], queue: [], hold: 0, shake: 0, flash: 0, parts: [], beams: [], phase: 'play', speed: zpBase(), q: null});
-  $('#zpMsg').textContent = ''; zpSize(); zpDraw();
-}
-function zpStart(){
-  Object.assign(ZP, {state: 'run', level: 1, lives: 3, score: 0, obs: [], queue: [], hold: 0.5, shake: 0, flash: 0, parts: [], beams: [], phase: 'play', speed: zpBase(), last: performance.now(), lastTap: 0});
-  zpQuestion(); zpWave(); $('#zpMsg').textContent = ''; say(ZP.q.f);
-  cancelAnimationFrame(ZP.raf); ZP.raf = requestAnimationFrame(zpLoop);
-}
-function zpPause(){
-  if(ZP.state === 'run'){ ZP.state = 'paused'; cancelAnimationFrame(ZP.raf); try{ stopAllSound(); }catch(_){} zpDraw(); }
-  else if(ZP.state === 'paused'){ ZP.state = 'run'; ZP.last = performance.now(); ZP.raf = requestAnimationFrame(zpLoop); }
-}
-function zpStop(){ if(ZP.state === 'run' || ZP.state === 'paused') zpReset(); }
-function zpHurt(msg){
-  ZP.lives--; ZP.shake = 0.3; ZP.flash = 0.3; slBeep(220, 90, 0.25, 0.12); try{ navigator.vibrate && navigator.vibrate(80); }catch(_){}
-  if(msg){ $('#zpMsg').className = 'msg bad'; $('#zpMsg').textContent = msg; }
-  if(ZP.lives <= 0){ ZP.state = 'over'; ZP.filled = true; $('#zpMsg').className = 'msg bad'; $('#zpMsg').textContent = `Answer: ${ZP.q.v}`; }
-}
-function zpTap(px, py){
-  const R = zpEasy ? 48 : 40, bw = ZP.bw; let best = null, bd = 1e9;
-  for(const o of ZP.obs){ const d = Math.hypot(px - (o.x + bw / 2), py - (o.y + bw / 2)); if(d < R + bw / 2 - 10 && d < bd){ best = o; bd = d; } }
-  if(!best){ return false; }
-  ZP.obs = ZP.obs.filter(o => o !== best);
-  ZP.beams.push({x1: ZP.cx, y1: ZP.ground - bw, x2: best.x + bw / 2, y2: best.y + bw / 2, t: 0});
-  if(best.correct){
-    zpBoom(best.x + bw / 2, best.y + bw / 2, '#ff6b6b', 14); zpHurt(`That was the right one: ${best.v}`);
-    ZP.queue.splice(Math.floor(Math.random() * (ZP.queue.length + 1)), 0, {v: best.v, correct: true});
-    try{ stopAllSound(); }catch(_){}
-  } else { zpBoom(best.x + bw / 2, best.y + bw / 2, '#ffd166', 18); popSound(); setTimeout(() => say(best.v), 60); }
-  return true;
-}
-function zpLoop(now){
-  if(ZP.state !== 'run') return;
-  const dt = Math.min(0.033, (now - ZP.last) / 1000); ZP.last = now;
-  const bw = ZP.bw, G = ZP.ground;
-  if(ZP.hold > 0) ZP.hold -= dt;
-  if(ZP.phase === 'play'){
-    if(ZP.hold <= 0 && ZP.queue.length){ ZP.since += dt; if(ZP.since >= ZP.gap){ zpSpawn(); ZP.since = 0; ZP.gap = (zpEasy ? 1.9 : 1.2) + Math.random() * (zpEasy ? 0.9 : 0.6); } }
-    for(const o of ZP.obs){ o.y += ZP.speed * dt; }
-    for(const o of ZP.obs.slice()){
-      if(o.y + bw >= G){
-        ZP.obs = ZP.obs.filter(q => q !== o);
-        if(o.correct){        // the right vowel arrived: the consonant dashes to it and they merge
-          ZP.phase = 'catch'; ZP.pt = 0; ZP.fromX = ZP.cx; ZP.land = o;
-          for(const w of ZP.obs) zpBoom(w.x + bw / 2, w.y + bw / 2, '#a79bc4', 8);
-          ZP.obs = []; ZP.queue = []; o.y = G - bw;
-        } else { zpBoom(o.x + bw / 2, G - 10, '#a79bc4', 10); zpHurt(); }
-      }
-    }
-    if(ZP.state === 'run' && ZP.phase === 'play' && !ZP.queue.length && !ZP.obs.length && ZP.hold <= 0) zpWave();
-  } else {
-    ZP.pt += dt; const o = ZP.land, tx = o.x + bw / 2;
-    if(ZP.phase === 'catch'){
-      ZP.cx = ZP.fromX + (tx - ZP.fromX) * Math.min(1, ZP.pt / 0.35);
-      if(ZP.pt >= 0.35){ ZP.phase = 'merge'; ZP.pt = 0; ZP.filled = true; zpBoom(tx, G - bw / 2, '#7cf0a8', 30); say(ZP.q.f);
-        ZP.score++; ZP.level++; addStar(); if(ZP.score > zpBest){ zpBest = ZP.score; store.set('ne-zp-best', zpBest); }
-        $('#zpMsg').className = 'msg good'; $('#zpMsg').textContent = 'शाबास! Level ' + ZP.level; try{ navigator.vibrate && navigator.vibrate(30); }catch(_){} }
-    } else if(ZP.phase === 'merge'){
-      if(ZP.pt >= 1.6){ ZP.phase = 'play'; ZP.speed = Math.min(zpCap(), ZP.speed * 1.05); ZP.cx = ZP.W / 2; ZP.land = null; zpQuestion(); zpWave(); $('#zpMsg').textContent = ''; say(ZP.q.f); ZP.hold = 0.8; }
-    }
-  }
-  for(const p of ZP.parts){ p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } ZP.parts = ZP.parts.filter(p => p.t < p.life);
-  for(const b of ZP.beams) b.t += dt; ZP.beams = ZP.beams.filter(b => b.t < 0.15);
-  if(ZP.shake > 0) ZP.shake -= dt; if(ZP.flash > 0) ZP.flash -= dt;
-  zpDraw();
-  ZP.raf = requestAnimationFrame(zpLoop);
-}
-function zpDraw(){
-  const cv = $('#zpCanvas'), g = cv.getContext('2d'), W = ZP.W, H = ZP.H, G = ZP.ground, bw = ZP.bw;
-  g.save(); g.clearRect(0, 0, W, H);
-  if(ZP.shake > 0) g.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
-  if(ZP.flash > 0){ g.fillStyle = 'rgba(228,87,46,.25)'; g.fillRect(0, 0, W, H); }
-  // stars in the background
-  g.fillStyle = 'rgba(255,255,255,.35)'; for(let i = 0; i < 30; i++){ g.fillRect((i * 97 + 13) % W, (i * 53 + (performance.now() / 40) * (0.3 + (i % 3) * 0.2)) % H, 2, 2); }
-  g.strokeStyle = '#4a3f78'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, G + 1); g.lineTo(W, G + 1); g.stroke();
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  // falling vowels
-  g.font = '700 30px system-ui, sans-serif';
-  for(const o of ZP.obs){ g.fillStyle = '#fff'; g.beginPath(); g.roundRect(o.x, o.y, bw, bw, 10); g.fill(); g.fillStyle = '#e4572e'; g.fillText(o.v, o.x + bw / 2, o.y + bw / 2 + 2); }
-  // zap beams
-  for(const b of ZP.beams){ g.strokeStyle = `rgba(124,240,168,${1 - b.t / 0.15})`; g.lineWidth = 6; g.beginPath(); g.moveTo(b.x1, b.y1); g.lineTo(b.x2, b.y2); g.stroke(); }
-  // the consonant (and the landed vowel while they merge)
-  if(ZP.q){
-    if(ZP.phase === 'merge'){
-      const k = Math.min(1, ZP.pt / 0.35), sc = 1 + 0.5 * Math.sin(Math.min(1, ZP.pt / 1.2) * Math.PI) + 0.3, cx = ZP.cx, cy = G - bw / 2 - (H * 0.12) * Math.min(1, ZP.pt / 0.6);
-      g.save(); g.translate(cx, cy); g.scale(sc * (0.6 + 0.4 * k), sc * (0.6 + 0.4 * k));
-      g.fillStyle = '#ffb627'; g.beginPath(); g.roundRect(-bw * 0.75, -bw / 2, bw * 1.5, bw, 14); g.fill();
-      g.fillStyle = '#1b1630'; g.font = '700 38px system-ui, sans-serif'; g.fillText(ZP.q.f, 0, 2); g.restore();
-    } else {
-      g.fillStyle = '#ffb627'; g.beginPath(); g.roundRect(ZP.cx - bw / 2, G - bw, bw, bw, 12); g.fill();
-      g.fillStyle = '#ffb627'; g.beginPath(); g.moveTo(ZP.cx - 8, G - bw); g.lineTo(ZP.cx, G - bw - 14); g.lineTo(ZP.cx + 8, G - bw); g.closePath(); g.fill();
-      g.fillStyle = '#1b1630'; g.font = '700 32px system-ui, sans-serif'; g.fillText(ZP.q.c, ZP.cx, G - bw / 2 + 2);
-      if(ZP.phase === 'catch' && ZP.land){ const o = ZP.land; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(o.x, G - bw, bw, bw, 10); g.fill(); g.fillStyle = '#e4572e'; g.font = '700 30px system-ui, sans-serif'; g.fillText(o.v, o.x + bw / 2, G - bw / 2 + 2); }
-    }
-  }
-  for(const p of ZP.parts){ g.globalAlpha = Math.max(0, 1 - p.t / p.life); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); } g.globalAlpha = 1;
-  // the target letter at the top centre: consonant + ? = letter
-  if(ZP.q){
-    const items = [[ZP.q.c, '#ffb627', 46], ['+', '#a79bc4', 30], [ZP.filled ? ZP.q.v : '?', ZP.filled ? '#7cf0a8' : '#ff7a4d', 46, true], ['=', '#a79bc4', 30], [ZP.q.f, '#ffffff', 46]];
-    const wd = items.map(it => { g.font = `700 ${it[2]}px system-ui, sans-serif`; return g.measureText(it[0]).width + (it[3] ? 26 : 0); });
-    const total = wd.reduce((a, b) => a + b, 0) + 16 * (items.length - 1); let ex = W / 2 - total / 2;
-    items.forEach((it, i) => {
-      const cx = ex + wd[i] / 2; g.font = `700 ${it[2]}px system-ui, sans-serif`;
-      if(it[3]){ g.save(); g.strokeStyle = it[1]; g.lineWidth = 3; if(!ZP.filled) g.setLineDash([7, 5]); g.beginPath(); g.roundRect(ex, 30, wd[i], 64, 12); g.stroke(); g.restore(); }
-      g.fillStyle = it[1]; g.fillText(it[0], cx, 63); ex += wd[i] + 16;
-    });
-  }
-  g.font = '700 18px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Level ' + ZP.level + ' · ⭐' + ZP.score + ' · Best ' + zpBest, 12, 20);
-  g.textAlign = 'right'; g.fillStyle = '#ff6b6b'; g.fillText('♥'.repeat(Math.max(0, ZP.lives)) + '♡'.repeat(Math.max(0, 3 - ZP.lives)), W - 12, 20); g.textAlign = 'center';
-  if(ZP.state !== 'run'){
-    g.fillStyle = 'rgba(14,12,40,.74)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
-    if(ZP.state === 'paused'){ g.fillText('Paused', W / 2, H / 2 - 10); g.font = '600 18px system-ui, sans-serif'; g.fillText('Tap to continue', W / 2, H / 2 + 22); }
-    else if(ZP.state === 'over'){ g.fillText('Game over', W / 2, H / 2 - 38); g.font = '600 18px system-ui, sans-serif'; g.fillText(`Score ${ZP.score} · Best ${zpBest}`, W / 2, H / 2 - 8); g.fillText('Tap to play again', W / 2, H / 2 + 24); }
-    else { g.fillText('Tap to start', W / 2, H / 2 - 40); g.font = '600 16px system-ui, sans-serif'; g.fillText('Tap the WRONG vowels to zap them', W / 2, H / 2 - 8); g.fillText('Let the RIGHT vowel reach the letter', W / 2, H / 16 * 8 + 16); g.fillText('and they join together!', W / 2, H / 2 + 40); }
-  }
-  g.restore();
-}
-$('#zap').addEventListener('pointerdown', e => {
-  if(e.target.closest('button')) return; e.preventDefault();
-  if(ZP.state === 'paused'){ zpPause(); ZP.lastTap = 0; return; }
-  if(ZP.state === 'idle' || ZP.state === 'over'){ zpStart(); return; }
-  const r = $('#zpCanvas').getBoundingClientRect(), t = performance.now();
-  const hit = zpTap(e.clientX - r.left, e.clientY - r.top);
-  if(!hit && !ZP.lastHit && t - ZP.lastTap < 300){ ZP.lastTap = 0; zpPause(); return; }      // two taps on empty space: pause
-  ZP.lastTap = t; ZP.lastHit = hit;
-});
-$('#zpSay').addEventListener('click', () => { if(ZP.q) say(ZP.q.f); });
-window.addEventListener('resize', () => { if($('#zap').classList.contains('show')){ zpSize(); zpDraw(); } });
-document.addEventListener('visibilitychange', () => { if(document.hidden && ZP.state === 'run') zpPause(); });
-
 
 // ---------- Vowel Maze: a consonant carries a vowel on its back through the maze to the letter they make ----------
 let mzEasy = store.get('ne-mz-easy', true), mzBest = store.get('ne-mz-best', 0);
