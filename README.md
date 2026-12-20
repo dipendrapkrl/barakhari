@@ -90,3 +90,6 @@ Build Words, Balloon Pop, Catch the Letter, Letter Quiz, Word Ladder, Quiz and T
 ## Players
 The menu starts with three players (🦖 🦄 🚀). Tap one to switch; the page reloads with that player's own stars, best score, saved sentences and Easy/Hard choices. Player 1 keeps everything saved before players existed. Use ✏️ Rename this player in the menu to change a name. Sound, voice and the open tab are shared.
 In the Letter Quiz, Side mode is a two-player game: the left and right sides are two players (Player 1 left and Player 2 right to start; tap a name to change who plays that side). Each question belongs to the side it faces, and a right answer gives that player the star and a point on their side's score.
+
+## Sharing
+`index.html` has a page title and description, Open Graph and Twitter tags (so links shown in WhatsApp, Facebook and similar get a title and the picture `og-image.jpg`), and schema.org data. `robots.txt` and `sitemap.xml` are for search engines. If the site moves to a custom domain, change the address in those tags, in `robots.txt` and in `sitemap.xml`.
