@@ -3521,7 +3521,7 @@ function slDraw(){
 let mzEasy = store.get('ne-mz-easy', true), mzBest = store.get('ne-mz-best', 0);
 setLvl($('#mzLevel'), mzEasy);
 $('#mzLevel').addEventListener('click', () => { mzEasy = !mzEasy; store.set('ne-mz-easy', mzEasy); setLvl($('#mzLevel'), mzEasy); mzReset(); });
-const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false, swx: 0, popped: false, exitT: 0};
+const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false, swx: 0, popped: false, exitT: 0, tapped: null, tapT: 0};
 const MZ_TOP = 56;
 const mzLift = () => Math.round(Math.max(44, Math.min(80, Math.min(MZ.W, MZ.H) * 0.17)));
 const mzCx = c => MZ.ox + (c + 0.5) * MZ.cs, mzCy = r => MZ.oy + (r + 1.5) * MZ.cs;
@@ -3646,6 +3646,7 @@ function mzLoop(now){
     else if(MZ.phase === 'lose' && MZ.pt >= 0.9){ mzHome(); MZ.phase = 'play'; MZ.hit = -1; MZ.msg = 'Back to the start'; MZ.msgCol = '#c9bff0'; say(MZ.q.v); }
   }
   if(MZ.walkT > 0) MZ.walkT -= dt;
+  if(MZ.tapT > 0){ MZ.tapT -= dt; if(MZ.tapT <= 0) MZ.tapped = null; }
   const tx = mzCx(MZ.c), ty = mzCy(MZ.r), k = Math.min(1, dt * 11), opx = MZ.px; MZ.px += (tx - MZ.px) * k; MZ.py += (ty - MZ.py) * k;
   MZ.swx += ((opx - MZ.px) * 5 - MZ.swx) * Math.min(1, dt * 8); MZ.swx = Math.max(-14, Math.min(14, MZ.swx));
   for(const p of MZ.parts){ p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } MZ.parts = MZ.parts.filter(p => p.t < p.life);
@@ -3680,8 +3681,8 @@ function mzDraw(){
     g.stroke();
     // exit letters in the top row
     MZ.exits.forEach((e, i) => {
-      const x = ox + e.c * cs, y = oy, hit = MZ.hit === i;
-      g.fillStyle = hit ? (e.ok ? '#7cf0a8' : '#ff8a8a') : '#fff'; g.beginPath(); g.roundRect(x + 4, y + 6, cs - 8, cs - 10, 10); g.fill();
+      const x = ox + e.c * cs, y = oy, hit = MZ.hit === i, tp = MZ.tapped === e && MZ.tapT > 0;
+      g.fillStyle = hit ? (e.ok ? '#7cf0a8' : '#ff8a8a') : tp ? '#ffe9a8' : '#fff'; g.beginPath(); g.roundRect(x + 4, y + 6, cs - 8, cs - 10, 10); g.fill();
       g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(cs * 0.52)}px system-ui, sans-serif`; g.fillText(e.f, x + cs / 2, y + cs / 2 + 2);
     });
     if(MZ.exitT > 0 && MZ.phase === 'play'){ const ex = MZ.exits.find(e => e.c === MZ.c); if(ex){ g.strokeStyle = '#7cf0a8'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(mzCx(ex.c), mzCy(-1), cs * 0.45, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, MZ.exitT / 0.3)); g.stroke(); } }
@@ -3739,7 +3740,12 @@ $('#maze').addEventListener('pointerdown', e => {
   if(e.target.closest('button')) return; e.preventDefault();
   if(MZ.state === 'paused'){ MZ.state = 'run'; MZ.last = performance.now(); MZ.raf = requestAnimationFrame(mzLoop); return; }
   if(MZ.state === 'idle' || MZ.state === 'over'){ mzStart(); return; }
-  const r = $('#mzCanvas').getBoundingClientRect(); MZ.ptr = {x: e.clientX - r.left, y: e.clientY - r.top}; MZ.stepT = 0;
+  const r = $('#mzCanvas').getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
+  if(MZ.phase === 'play' && ty >= MZ.oy - 4 && ty <= MZ.oy + MZ.cs){      // tapping an exit letter reads it aloud
+    const ex = MZ.exits.find(q => tx >= MZ.ox + q.c * MZ.cs && tx < MZ.ox + (q.c + 1) * MZ.cs);
+    if(ex){ say(ex.f); MZ.tapped = ex; MZ.tapT = 0.5; return; }
+  }
+  MZ.ptr = {x: tx, y: ty}; MZ.stepT = 0;
 });
 window.addEventListener('pointermove', e => { if(MZ.ptr){ const r = $('#mzCanvas').getBoundingClientRect(); MZ.ptr = {x: e.clientX - r.left, y: e.clientY - r.top}; } });
 window.addEventListener('pointerup', () => { MZ.ptr = null; });
