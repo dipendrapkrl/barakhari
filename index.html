@@ -537,7 +537,6 @@
         <canvas id="zpCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#14123a;touch-action:none"></canvas>
         <div class="msg" id="zpMsg" style="position:absolute;left:0;right:0;top:104px;margin:0;pointer-events:none"></div>
       </div>
-      <div class="hint" id="zpScore"></div>
     </div>
   </section>
   <section id="split">
@@ -3523,10 +3522,10 @@ const zpBase = () => zpEasy ? 60 : 85, zpCap = () => zpEasy ? 110 : 150;
 function zpSize(){
   const cv = $('#zpCanvas'); cv.style.height = '250px'; const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
   if(!r.width) return;
-  cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 52)) + 'px';
+  cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 30)) + 'px';
   const over = document.documentElement.scrollHeight - innerHeight; if(over > 0) cv.style.height = Math.max(200, parseFloat(cv.style.height) - over) + 'px';
   const r2 = cv.getBoundingClientRect();
-  ZP.W = r2.width; ZP.H = r2.height; ZP.ground = ZP.H - 46; ZP.cx = ZP.W / 2;
+  ZP.W = r2.width; ZP.H = r2.height; ZP.ground = ZP.H - 14; ZP.cx = ZP.W / 2;
   cv.width = Math.round(ZP.W * dpr); cv.height = Math.round(ZP.H * dpr); cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 function zpQuestion(){
@@ -3547,7 +3546,7 @@ function zpBoom(x, y, col, n){ for(let i = 0; i < n; i++){ const a = Math.random
 function zpReset(){
   cancelAnimationFrame(ZP.raf); ZP.raf = 0;
   Object.assign(ZP, {state: 'idle', level: 1, lives: 3, score: 0, obs: [], queue: [], hold: 0, shake: 0, flash: 0, parts: [], beams: [], phase: 'play', speed: zpBase(), q: null});
-  $('#zpMsg').textContent = ''; $('#zpScore').textContent = `Best: ${zpBest}`; zpSize(); zpDraw();
+  $('#zpMsg').textContent = ''; zpSize(); zpDraw();
 }
 function zpStart(){
   Object.assign(ZP, {state: 'run', level: 1, lives: 3, score: 0, obs: [], queue: [], hold: 0.5, shake: 0, flash: 0, parts: [], beams: [], phase: 'play', speed: zpBase(), last: performance.now(), lastTap: 0});
@@ -3653,7 +3652,7 @@ function zpDraw(){
       g.fillStyle = it[1]; g.fillText(it[0], cx, 63); ex += wd[i] + 16;
     });
   }
-  g.font = '700 18px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Level ' + ZP.level, 12, 20);
+  g.font = '700 18px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Level ' + ZP.level + ' · ⭐' + ZP.score + ' · Best ' + zpBest, 12, 20);
   g.textAlign = 'right'; g.fillStyle = '#ff6b6b'; g.fillText('♥'.repeat(Math.max(0, ZP.lives)) + '♡'.repeat(Math.max(0, 3 - ZP.lives)), W - 12, 20); g.textAlign = 'center';
   if(ZP.state !== 'run'){
     g.fillStyle = 'rgba(14,12,40,.74)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
@@ -3662,7 +3661,6 @@ function zpDraw(){
     else { g.fillText('Tap to start', W / 2, H / 2 - 40); g.font = '600 16px system-ui, sans-serif'; g.fillText('Tap the WRONG vowels to zap them', W / 2, H / 2 - 8); g.fillText('Let the RIGHT vowel reach the letter', W / 2, H / 16 * 8 + 16); g.fillText('and they join together!', W / 2, H / 2 + 40); }
   }
   g.restore();
-  $('#zpScore').textContent = `Score: ${ZP.score} · Best: ${zpBest}`;
 }
 $('#zap').addEventListener('pointerdown', e => {
   if(e.target.closest('button')) return; e.preventDefault();
