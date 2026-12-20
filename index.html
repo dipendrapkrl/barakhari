@@ -146,6 +146,10 @@
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
   #split, #maze { touch-action:none; }
+  .mzFullBtn { display:none; position:absolute; top:4px; width:34px; height:30px; padding:0; border:0; border-radius:10px; background:rgba(255,255,255,.14); color:#fff; font-size:1rem; z-index:2; }
+  #maze.full .mzFullBtn { display:block; }
+  #maze.full #mzWrap { position:fixed !important; inset:0; z-index:1000; background:#14123a; }
+  #maze.full #mzCanvas { border-radius:0 !important; }
   #maze .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
   #maze .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 8px; font-size:.85rem; white-space:nowrap; margin:0; }
   #maze .panel > div:first-child .lvlBtn { width:104px; margin:0; }
@@ -533,7 +537,8 @@
   <section id="maze">
     <div class="panel">
       <div><button class="btn alt" id="mzSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="mzLevel"></button></div>
-      <div style="position:relative">
+      <div id="mzWrap" style="position:relative">
+        <button class="mzFullBtn" id="mzX" aria-label="Close" style="left:6px">✕</button><button class="mzFullBtn" id="mzSay2" aria-label="Hear again" style="left:46px">🔊</button>
         <canvas id="mzCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#14123a;touch-action:none"></canvas>
       </div>
     </div>
@@ -3516,14 +3521,16 @@ function slDraw(){
 let mzEasy = store.get('ne-mz-easy', true), mzBest = store.get('ne-mz-best', 0);
 setLvl($('#mzLevel'), mzEasy);
 $('#mzLevel').addEventListener('click', () => { mzEasy = !mzEasy; store.set('ne-mz-easy', mzEasy); setLvl($('#mzLevel'), mzEasy); mzReset(); });
-const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1};
+const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false};
 const MZ_TOP = 56;
 const mzCx = c => MZ.ox + (c + 0.5) * MZ.cs, mzCy = r => MZ.oy + (r + 1.5) * MZ.cs;
 function mzSize(){
-  const cv = $('#mzCanvas'); cv.style.height = '250px'; const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cv = $('#mzCanvas'); if($('#maze').classList.contains('full')) cv.style.height = innerHeight + 'px'; else cv.style.height = '250px'; const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
   if(!r.width) return;
-  cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 30)) + 'px';
-  const over = document.documentElement.scrollHeight - innerHeight; if(over > 0) cv.style.height = Math.max(200, parseFloat(cv.style.height) - over) + 'px';
+  if(!$('#maze').classList.contains('full')){
+    cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 30)) + 'px';
+    const over = document.documentElement.scrollHeight - innerHeight; if(over > 0) cv.style.height = Math.max(200, parseFloat(cv.style.height) - over) + 'px';
+  }
   const r2 = cv.getBoundingClientRect(); MZ.W = r2.width; MZ.H = r2.height;
   cv.width = Math.round(MZ.W * dpr); cv.height = Math.round(MZ.H * dpr); cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
   if(MZ.grid.length) mzLayout();
@@ -3547,7 +3554,8 @@ function mzMaze(cols, rows){
 }
 function mzNew(){
   const n = mzEasy ? 3 : 4;
-  MZ.cols = mzEasy ? 5 : 7; MZ.rows = (mzEasy ? 7 : 10) + Math.min(1, Math.floor((MZ.level - 1) / 4));
+  MZ.cols = mzEasy ? 5 : 7;
+  const cs0 = (MZ.W - 16) / MZ.cols; MZ.rows = Math.max(6, Math.min(14, Math.floor((MZ.H - MZ_TOP - 8) / cs0) - 1));
   const pick = rand(qPool(mzEasy)), vi = MATRAS.indexOf(pick.m);
   const cands = MATRAS.map((m, i) => ({f: pick.c.ch + m[0], i})).filter(x => x.i !== vi);
   const forms = shuffle([{f: pick.f, ok: true}, ...distinctPick(cands, [pick.f], n - 1, x => x.f).map(x => ({f: x.f, ok: false}))]);
@@ -3564,13 +3572,19 @@ function mzReset(){
   Object.assign(MZ, {state: 'idle', level: 1, lives: 3, score: 0, parts: [], shake: 0, flash: 0, ptr: null});
   mzSize(); mzNew(); mzDraw();
 }
+function mzFull(on){
+  $('#maze').classList.toggle('full', on); MZ.full = on;
+  try{ if(on){ const el = document.documentElement; el.requestFullscreen && el.requestFullscreen().catch(() => {}); } else if(document.fullscreenElement){ document.exitFullscreen().catch(() => {}); } }catch(_){}
+  mzSize(); if(MZ.grid.length) mzLayout();
+}
 function mzStart(){
+  mzFull(true);
   Object.assign(MZ, {state: 'run', level: 1, lives: 3, score: 0, parts: [], shake: 0, flash: 0, last: performance.now()});
   mzNew(); MZ.msg = 'Carry the sound to its letter'; MZ.msgCol = '#c9bff0'; say(MZ.q.v);
   cancelAnimationFrame(MZ.raf); MZ.raf = requestAnimationFrame(mzLoop);
 }
 function mzPause(){ if(MZ.state === 'run'){ MZ.state = 'paused'; cancelAnimationFrame(MZ.raf); mzDraw(); } }
-function mzStop(){ if(MZ.state === 'run' || MZ.state === 'paused') mzReset(); }
+function mzStop(){ if(MZ.full) mzFull(false); if(MZ.state !== 'idle') mzReset(); }
 function mzBoom(x, y, col, n){ for(let i = 0; i < n; i++){ const a = Math.random() * 6.283, sp = 60 + Math.random() * 160; MZ.parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.6 + Math.random() * 0.4, t: 0, col, r: 2 + Math.random() * 3}); } }
 function mzCan(c, r, dir){
   if(r === -1) return dir === 2;
@@ -3630,7 +3644,7 @@ function mzDraw(){
   if(MZ.flash > 0){ g.fillStyle = 'rgba(228,87,46,.25)'; g.fillRect(0, 0, W, H); }
   g.textAlign = 'center'; g.textBaseline = 'middle';
   // header: level, hearts, message
-  g.font = '700 16px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Level ' + MZ.level + ' · ⭐' + MZ.score + ' · Best ' + mzBest, 12, 18);
+  g.font = '700 16px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Lv ' + MZ.level + ' · ⭐' + MZ.score + ' · Best ' + mzBest, MZ.full ? 88 : 12, 18);
   g.textAlign = 'right'; g.fillStyle = '#ff6b6b'; g.fillText('♥'.repeat(Math.max(0, MZ.lives)) + '♡'.repeat(Math.max(0, 3 - MZ.lives)), W - 12, 18);
   g.textAlign = 'center'; g.font = '700 16px system-ui, sans-serif'; g.fillStyle = MZ.msgCol; g.fillText(MZ.msg, W / 2, 40, W - 20);
   if(MZ.grid.length){
@@ -3658,12 +3672,7 @@ function mzDraw(){
     // the hero: a little person with the consonant in its heart and the vowel in its backpack
     const u = cs / 50, walking = MZ.walkT > 0, ph = walking ? Math.sin(performance.now() / 70) : 0, bob = walking ? -Math.abs(ph) * 2 * u : 0;
     g.save(); g.translate(MZ.px, MZ.py + 2 * u + bob);
-    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(0, 27 * u - bob, 15 * u, 3.5 * u, 0, 0, 6.283); g.fill();
-    // backpack behind the body, with the vowel on a patch
-    g.fillStyle = '#e4572e'; g.beginPath(); g.roundRect(-35 * u, -7 * u, 23 * u, 29 * u, 7 * u); g.fill();
-    g.fillStyle = '#b8401f'; g.beginPath(); g.roundRect(-35 * u, -7 * u, 23 * u, 7 * u, 5 * u); g.fill();
-    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-33 * u, 3 * u, 17 * u, 16 * u, 4 * u); g.fill();
-    g.fillStyle = '#e4572e'; g.font = `700 ${Math.round(16 * u)}px system-ui, sans-serif`; g.fillText(MZ.q.v, -24.5 * u, 11.5 * u, 15 * u);
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(4 * u, 30 * u - bob, 20 * u, 3.5 * u, 0, 0, 6.283); g.fill();
     // legs and shoes
     g.fillStyle = '#2f4fd0'; g.fillRect(-9 * u, 16 * u, 6 * u, 8 * u + ph * 2 * u); g.fillRect(3 * u, 16 * u, 6 * u, 8 * u - ph * 2 * u);
     g.fillStyle = '#5a3a22'; g.beginPath(); g.ellipse(-6 * u, 25 * u + ph * 2 * u, 6 * u, 3 * u, 0, 0, 6.283); g.ellipse(6 * u, 25 * u - ph * 2 * u, 6 * u, 3 * u, 0, 0, 6.283); g.fill();
@@ -3672,7 +3681,12 @@ function mzDraw(){
     g.fillStyle = '#ffd8b0'; g.beginPath(); g.arc(-15 * u, 6 * u + ph * 2 * u, 4 * u, 0, 6.283); g.arc(15 * u, 6 * u - ph * 2 * u, 4 * u, 0, 6.283); g.fill();
     // the heart with the consonant
     g.fillStyle = '#ffb627'; g.beginPath(); g.moveTo(0, 20 * u); g.bezierCurveTo(-17 * u, 8 * u, -14 * u, -7 * u, 0, -1 * u); g.bezierCurveTo(14 * u, -7 * u, 17 * u, 8 * u, 0, 20 * u); g.fill();
-    g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(18 * u)}px system-ui, sans-serif`; g.fillText(MZ.q.c, 0, 7.5 * u, 19 * u);
+    g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(18 * u)}px system-ui, sans-serif`; g.fillText(MZ.q.c, 0, 5.5 * u, 19 * u);
+    // the bag worn in front, with the vowel on its patch
+    g.fillStyle = '#e4572e'; g.beginPath(); g.roundRect(5 * u, 15 * u, 27 * u, 17 * u, 6 * u); g.fill();
+    g.fillStyle = '#b8401f'; g.beginPath(); g.roundRect(5 * u, 15 * u, 27 * u, 5 * u, 4 * u); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(8 * u, 20 * u, 21 * u, 10 * u, 4 * u); g.fill();
+    g.fillStyle = '#e4572e'; g.font = `700 ${Math.round(13 * u)}px system-ui, sans-serif`; g.fillText(MZ.q.v, 18.5 * u, 25.5 * u, 18 * u);
     // head, cap, face
     g.fillStyle = '#ffd8b0'; g.beginPath(); g.arc(0, -17 * u, 12 * u, 0, 6.283); g.fill();
     g.fillStyle = '#2ec4b6'; g.beginPath(); g.arc(0, -19 * u, 12.5 * u, Math.PI, 0); g.closePath(); g.fill();
@@ -3703,6 +3717,8 @@ window.addEventListener('pointermove', e => { if(MZ.ptr){ const r = $('#mzCanvas
 window.addEventListener('pointerup', () => { MZ.ptr = null; });
 window.addEventListener('pointercancel', () => { MZ.ptr = null; });
 $('#mzSay').addEventListener('click', () => { if(MZ.q) say(MZ.q.v); });
+$('#mzSay2').addEventListener('click', () => { if(MZ.q) say(MZ.q.v); });
+$('#mzX').addEventListener('click', () => { mzFull(false); mzReset(); });
 window.addEventListener('resize', () => { if($('#maze').classList.contains('show')){ mzSize(); mzDraw(); } });
 document.addEventListener('visibilitychange', () => { if(document.hidden && MZ.state === 'run') mzPause(); });
 
