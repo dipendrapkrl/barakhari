@@ -3521,7 +3521,7 @@ function slDraw(){
 let mzEasy = store.get('ne-mz-easy', true), mzBest = store.get('ne-mz-best', 0);
 setLvl($('#mzLevel'), mzEasy);
 $('#mzLevel').addEventListener('click', () => { mzEasy = !mzEasy; store.set('ne-mz-easy', mzEasy); setLvl($('#mzLevel'), mzEasy); mzReset(); });
-const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false};
+const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false, swx: 0};
 const MZ_TOP = 56;
 const mzLift = () => Math.round(Math.max(52, Math.min(80, MZ.W * 0.17)));
 const mzCx = c => MZ.ox + (c + 0.5) * MZ.cs, mzCy = r => MZ.oy + (r + 1.5) * MZ.cs;
@@ -3633,7 +3633,8 @@ function mzLoop(now){
     else if(MZ.phase === 'lose' && MZ.pt >= 0.9){ mzHome(); MZ.phase = 'play'; MZ.hit = -1; MZ.msg = 'Back to the start'; MZ.msgCol = '#c9bff0'; say(MZ.q.v); }
   }
   if(MZ.walkT > 0) MZ.walkT -= dt;
-  const tx = mzCx(MZ.c), ty = mzCy(MZ.r), k = Math.min(1, dt * 16); MZ.px += (tx - MZ.px) * k; MZ.py += (ty - MZ.py) * k;
+  const tx = mzCx(MZ.c), ty = mzCy(MZ.r), k = Math.min(1, dt * 16), opx = MZ.px; MZ.px += (tx - MZ.px) * k; MZ.py += (ty - MZ.py) * k;
+  MZ.swx += ((opx - MZ.px) * 5 - MZ.swx) * Math.min(1, dt * 8); MZ.swx = Math.max(-14, Math.min(14, MZ.swx));
   for(const p of MZ.parts){ p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } MZ.parts = MZ.parts.filter(p => p.t < p.life);
   if(MZ.shake > 0) MZ.shake -= dt; if(MZ.flash > 0) MZ.flash -= dt;
   mzDraw(); MZ.raf = requestAnimationFrame(mzLoop);
@@ -3671,30 +3672,33 @@ function mzDraw(){
       g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(cs * 0.52)}px system-ui, sans-serif`; g.fillText(e.f, x + cs / 2, y + cs / 2 + 2);
     });
     if(MZ.ptr && MZ.phase === 'play'){ g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(MZ.ptr.x, MZ.ptr.y - mzLift(), cs * 0.28, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; g.stroke(); }
-    // the hero: a little person with the consonant in its heart and the vowel in its backpack
-    const u = cs / 50, walking = MZ.walkT > 0, ph = walking ? Math.sin(performance.now() / 70) : 0, bob = walking ? -Math.abs(ph) * 2 * u : 0;
-    g.save(); g.translate(MZ.px, MZ.py + 2 * u + bob);
-    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(4 * u, 30 * u - bob, 20 * u, 3.5 * u, 0, 0, 6.283); g.fill();
-    // legs and shoes
-    g.fillStyle = '#2f4fd0'; g.fillRect(-9 * u, 16 * u, 6 * u, 8 * u + ph * 2 * u); g.fillRect(3 * u, 16 * u, 6 * u, 8 * u - ph * 2 * u);
-    g.fillStyle = '#5a3a22'; g.beginPath(); g.ellipse(-6 * u, 25 * u + ph * 2 * u, 6 * u, 3 * u, 0, 0, 6.283); g.ellipse(6 * u, 25 * u - ph * 2 * u, 6 * u, 3 * u, 0, 0, 6.283); g.fill();
-    // body and arms
-    g.fillStyle = '#4a6cf7'; g.beginPath(); g.roundRect(-14 * u, -7 * u, 28 * u, 27 * u, 8 * u); g.fill();
-    g.fillStyle = '#ffd8b0'; g.beginPath(); g.arc(-15 * u, 6 * u + ph * 2 * u, 4 * u, 0, 6.283); g.arc(15 * u, 6 * u - ph * 2 * u, 4 * u, 0, 6.283); g.fill();
-    // the heart with the consonant
-    g.fillStyle = '#ffb627'; g.beginPath(); g.moveTo(0, 20 * u); g.bezierCurveTo(-17 * u, 8 * u, -14 * u, -7 * u, 0, -1 * u); g.bezierCurveTo(14 * u, -7 * u, 17 * u, 8 * u, 0, 20 * u); g.fill();
-    g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(18 * u)}px system-ui, sans-serif`; g.fillText(MZ.q.c, 0, 5.5 * u, 19 * u);
-    // the bag worn in front, with the vowel on its patch
-    g.fillStyle = '#e4572e'; g.beginPath(); g.roundRect(5 * u, 15 * u, 27 * u, 17 * u, 6 * u); g.fill();
-    g.fillStyle = '#b8401f'; g.beginPath(); g.roundRect(5 * u, 15 * u, 27 * u, 5 * u, 4 * u); g.fill();
-    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(8 * u, 20 * u, 21 * u, 10 * u, 4 * u); g.fill();
-    g.fillStyle = '#e4572e'; g.font = `700 ${Math.round(13 * u)}px system-ui, sans-serif`; g.fillText(MZ.q.v, 18.5 * u, 25.5 * u, 18 * u);
-    // head, cap, face
-    g.fillStyle = '#ffd8b0'; g.beginPath(); g.arc(0, -17 * u, 12 * u, 0, 6.283); g.fill();
-    g.fillStyle = '#2ec4b6'; g.beginPath(); g.arc(0, -19 * u, 12.5 * u, Math.PI, 0); g.closePath(); g.fill();
-    g.beginPath(); g.roundRect(-4 * u + MZ.face * 5 * u, -21 * u, 17 * u, 4 * u, 2 * u); g.fill();
-    g.fillStyle = '#1b1630'; g.beginPath(); g.arc(-4.5 * u + MZ.face * 1.5 * u, -15.5 * u, 1.7 * u, 0, 6.283); g.arc(4.5 * u + MZ.face * 1.5 * u, -15.5 * u, 1.7 * u, 0, 6.283); g.fill();
-    g.strokeStyle = '#1b1630'; g.lineWidth = Math.max(1.2, 1.2 * u); g.beginPath(); g.arc(MZ.face * 1.5 * u, -13 * u, 4 * u, 0.2, Math.PI - 0.2); g.stroke();
+    // the hero: a little person floating with two balloons, one for the consonant and one for the vowel
+    const u = cs / 48, walking = MZ.walkT > 0, ph = walking ? Math.sin(performance.now() / 70) : 0, bob = walking ? -Math.abs(ph) * 1.5 * u : Math.sin(performance.now() / 600) * 1.5 * u;
+    g.save(); g.translate(MZ.px, MZ.py + 6 * u + bob);
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(0, 20 * u - bob, 11 * u, 3 * u, 0, 0, 6.283); g.fill();
+    const hands = [[-8 * u, -13 * u], [8 * u, -13 * u]], sw = MZ.swx || 0, tilt = Math.sin(performance.now() / 700) * 2 * u;
+    const bals = [{x: -17 * u + sw + tilt, col: '#ffb627', ink: '#1b1630', t: MZ.q.c}, {x: 17 * u + sw - tilt, col: '#e4572e', ink: '#fff', t: MZ.q.v}], R = 17 * u, L = 36 * u;
+    bals.forEach((bl, i) => { bl.y = -13 * u - L - R; bl.h = hands[i]; });
+    // strings
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(1.5, 1.4 * u); g.lineCap = 'round';
+    bals.forEach(bl => { g.beginPath(); g.moveTo(bl.h[0], bl.h[1]); g.quadraticCurveTo((bl.h[0] + bl.x) / 2 - sw * 0.4, (bl.h[1] + bl.y + R) / 2, bl.x, bl.y + R + 2 * u); g.stroke(); });
+    // legs, body, arms, head
+    g.fillStyle = '#2f4fd0'; g.fillRect(-6 * u, 8 * u, 5 * u, 7 * u + ph * 2 * u); g.fillRect(1 * u, 8 * u, 5 * u, 7 * u - ph * 2 * u);
+    g.fillStyle = '#5a3a22'; g.beginPath(); g.ellipse(-3.5 * u, 16 * u + ph * 2 * u, 5 * u, 2.5 * u, 0, 0, 6.283); g.ellipse(3.5 * u, 16 * u - ph * 2 * u, 5 * u, 2.5 * u, 0, 0, 6.283); g.fill();
+    g.strokeStyle = '#ffd8b0'; g.lineWidth = 3.2 * u; g.beginPath(); g.moveTo(-8 * u, -6 * u); g.lineTo(hands[0][0], hands[0][1]); g.moveTo(8 * u, -6 * u); g.lineTo(hands[1][0], hands[1][1]); g.stroke();
+    g.fillStyle = '#4a6cf7'; g.beginPath(); g.roundRect(-9 * u, -8 * u, 18 * u, 19 * u, 6 * u); g.fill();
+    g.fillStyle = '#ffd8b0'; g.beginPath(); g.arc(0, -15 * u, 8.5 * u, 0, 6.283); g.fill();
+    g.fillStyle = '#2ec4b6'; g.beginPath(); g.arc(0, -16.5 * u, 9 * u, Math.PI, 0); g.closePath(); g.fill();
+    g.beginPath(); g.roundRect(-3 * u + MZ.face * 4 * u, -18.5 * u, 12 * u, 3 * u, 1.5 * u); g.fill();
+    g.fillStyle = '#1b1630'; g.beginPath(); g.arc(-3 * u + MZ.face * 1.2 * u, -13.5 * u, 1.3 * u, 0, 6.283); g.arc(3 * u + MZ.face * 1.2 * u, -13.5 * u, 1.3 * u, 0, 6.283); g.fill();
+    g.strokeStyle = '#1b1630'; g.lineWidth = Math.max(1, u); g.beginPath(); g.arc(MZ.face * 1.2 * u, -11.5 * u, 3 * u, 0.2, Math.PI - 0.2); g.stroke();
+    // balloons with their letters
+    bals.forEach(bl => {
+      g.fillStyle = bl.col; g.beginPath(); g.ellipse(bl.x, bl.y, R * 0.92, R, 0, 0, 6.283); g.fill();
+      g.beginPath(); g.moveTo(bl.x, bl.y + R - 1 * u); g.lineTo(bl.x - 3 * u, bl.y + R + 3 * u); g.lineTo(bl.x + 3 * u, bl.y + R + 3 * u); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(bl.x - R * 0.4, bl.y - R * 0.45, R * 0.18, R * 0.3, -0.5, 0, 6.283); g.fill();
+      g.fillStyle = bl.ink; g.font = `700 ${Math.round(19 * u)}px system-ui, sans-serif`; g.fillText(bl.t, bl.x, bl.y + 1.5 * u, R * 1.5);
+    });
     g.restore();
   }
   for(const p of MZ.parts){ g.globalAlpha = Math.max(0, 1 - p.t / p.life); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); } g.globalAlpha = 1;
@@ -3705,7 +3709,7 @@ function mzDraw(){
     g.fillStyle = 'rgba(14,12,40,.78)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
     if(MZ.state === 'paused'){ g.fillText('Paused', W / 2, H / 2 - 10); g.font = '600 18px system-ui, sans-serif'; g.fillText('Tap to continue', W / 2, H / 2 + 22); }
     else if(MZ.state === 'over'){ g.fillText('Game over', W / 2, H / 2 - 40); g.font = '600 18px system-ui, sans-serif'; g.fillText(`Answer: ${MZ.q.f}`, W / 2, H / 2 - 10); g.fillText(`Score ${MZ.score} · Best ${mzBest}`, W / 2, H / 2 + 18); g.fillText('Tap to play again', W / 2, H / 2 + 48); }
-    else { g.fillText('Tap to start', W / 2, H / 2 - 54); g.font = '600 16px system-ui, sans-serif'; g.fillText('Drag your finger to walk the maze', W / 2, H / 2 - 20); g.fillText('Its heart is a consonant, its bag holds a vowel', W / 2, H / 2 + 6); g.fillText('Reach the letter they make together', W / 2, H / 2 + 32); g.fillText('Watch out for dead ends!', W / 2, H / 2 + 58); }
+    else { g.fillText('Tap to start', W / 2, H / 2 - 54); g.font = '600 16px system-ui, sans-serif'; g.fillText('Drag your finger to walk the maze', W / 2, H / 2 - 20); g.fillText('One balloon is a consonant, one is a vowel', W / 2, H / 2 + 6); g.fillText('Reach the letter they make together', W / 2, H / 2 + 32); g.fillText('Watch out for dead ends!', W / 2, H / 2 + 58); }
   }
   g.restore();
 }
