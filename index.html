@@ -3521,7 +3521,7 @@ function slDraw(){
 let mzEasy = store.get('ne-mz-easy', true), mzBest = store.get('ne-mz-best', 0);
 setLvl($('#mzLevel'), mzEasy);
 $('#mzLevel').addEventListener('click', () => { mzEasy = !mzEasy; store.set('ne-mz-easy', mzEasy); setLvl($('#mzLevel'), mzEasy); mzReset(); });
-const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false, swx: 0, popped: false};
+const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1, walkT: 0, face: 1, full: false, swx: 0, popped: false, exitT: 0};
 const MZ_TOP = 56;
 const mzLift = () => Math.round(Math.max(52, Math.min(80, MZ.W * 0.17)));
 const mzCx = c => MZ.ox + (c + 0.5) * MZ.cs, mzCy = r => MZ.oy + (r + 1.5) * MZ.cs;
@@ -3567,7 +3567,7 @@ function mzNew(){
   MZ.sc = Math.floor(Math.random() * MZ.cols); mzHome(); mzLayout();
   MZ.phase = 'play'; MZ.hit = -1; MZ.msg = ''; MZ.stepT = 0;
 }
-function mzHome(){ MZ.c = MZ.sc; MZ.r = MZ.rows - 1; MZ.vis = new Set([MZ.r + ',' + MZ.c]); MZ.px = mzCx(MZ.c); MZ.py = mzCy(MZ.r); }
+function mzHome(){ MZ.exitT = 0;  MZ.c = MZ.sc; MZ.r = MZ.rows - 1; MZ.vis = new Set([MZ.r + ',' + MZ.c]); MZ.px = mzCx(MZ.c); MZ.py = mzCy(MZ.r); }
 function mzReset(){
   cancelAnimationFrame(MZ.raf); MZ.raf = 0;
   Object.assign(MZ, {state: 'idle', level: 1, lives: 3, score: 0, parts: [], shake: 0, flash: 0, ptr: null});
@@ -3602,6 +3602,7 @@ function mzStep(){
   if(ax >= ay){ if(ax > th) tries.push(hor); if(ay > th) tries.push(vert); } else { if(ay > th) tries.push(vert); if(ax > th) tries.push(hor); }
   if(!tries.length) return;
   for(const d of tries){
+    if(d === 0 && MZ.r === 0) continue;
     if(mzCan(MZ.c, MZ.r, d)){
       MZ.walkT = 0.3; if(d === 1) MZ.face = 1; else if(d === 3) MZ.face = -1;
       MZ.r += d === 0 ? -1 : d === 2 ? 1 : 0; MZ.c += d === 1 ? 1 : d === 3 ? -1 : 0; MZ.vis.add(MZ.r + ',' + MZ.c); slBeep(520 + (MZ.vis.size % 5) * 40, 30, 0.05, 0.03);
@@ -3610,6 +3611,9 @@ function mzStep(){
     }
   }
   const t = performance.now(); if(t - MZ.bumpT > 350){ MZ.bumpT = t; try{ navigator.vibrate && navigator.vibrate(12); }catch(_){} }
+}
+function mzEnterExit(){
+  MZ.walkT = 0.3; MZ.r = -1; MZ.exitT = 0; MZ.vis.add(MZ.r + ',' + MZ.c); mzArrive();
 }
 function mzArrive(){
   const k = MZ.exits.findIndex(e => e.c === MZ.c), e = MZ.exits[k]; MZ.hit = k; MZ.phase = e.ok ? 'win' : 'lose'; MZ.pt = 0; MZ.ptr = null;
@@ -3626,7 +3630,12 @@ function mzLoop(now){
   if(MZ.state !== 'run') return;
   const dt = Math.min(0.033, (now - MZ.last) / 1000); MZ.last = now;
   if(MZ.phase === 'play'){
-    MZ.stepT -= dt; if(MZ.stepT <= 0 && MZ.ptr){ mzStep(); MZ.stepT = mzEasy ? 0.12 : 0.1; }
+    MZ.stepT -= dt;
+    const settled = Math.hypot(MZ.px - mzCx(MZ.c), MZ.py - mzCy(MZ.r)) < MZ.cs * 0.2;
+    if(MZ.stepT <= 0 && MZ.ptr && settled){ mzStep(); MZ.stepT = mzEasy ? 0.1 : 0.08; }
+    // entering an exit takes a deliberate push upward past the door, held for a moment
+    const p = MZ.ptr, door = p && MZ.r === 0 && MZ.exits.some(e => e.c === MZ.c) && settled && (p.y - mzLift() - mzCy(0)) < -MZ.cs * 0.8 && Math.abs(p.x - mzCx(MZ.c)) < MZ.cs * 0.6;
+    if(door){ MZ.exitT += dt; if(MZ.exitT >= 0.45) mzEnterExit(); } else MZ.exitT = Math.max(0, MZ.exitT - dt * 2);
   } else {
     MZ.pt += dt;
     if(MZ.phase === 'win' && MZ.pt >= 0.45 && !MZ.popped){
@@ -3636,7 +3645,7 @@ function mzLoop(now){
     else if(MZ.phase === 'lose' && MZ.pt >= 0.9){ mzHome(); MZ.phase = 'play'; MZ.hit = -1; MZ.msg = 'Back to the start'; MZ.msgCol = '#c9bff0'; say(MZ.q.v); }
   }
   if(MZ.walkT > 0) MZ.walkT -= dt;
-  const tx = mzCx(MZ.c), ty = mzCy(MZ.r), k = Math.min(1, dt * 16), opx = MZ.px; MZ.px += (tx - MZ.px) * k; MZ.py += (ty - MZ.py) * k;
+  const tx = mzCx(MZ.c), ty = mzCy(MZ.r), k = Math.min(1, dt * 11), opx = MZ.px; MZ.px += (tx - MZ.px) * k; MZ.py += (ty - MZ.py) * k;
   MZ.swx += ((opx - MZ.px) * 5 - MZ.swx) * Math.min(1, dt * 8); MZ.swx = Math.max(-14, Math.min(14, MZ.swx));
   for(const p of MZ.parts){ p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } MZ.parts = MZ.parts.filter(p => p.t < p.life);
   if(MZ.shake > 0) MZ.shake -= dt; if(MZ.flash > 0) MZ.flash -= dt;
@@ -3674,6 +3683,7 @@ function mzDraw(){
       g.fillStyle = hit ? (e.ok ? '#7cf0a8' : '#ff8a8a') : '#fff'; g.beginPath(); g.roundRect(x + 4, y + 6, cs - 8, cs - 10, 10); g.fill();
       g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(cs * 0.52)}px system-ui, sans-serif`; g.fillText(e.f, x + cs / 2, y + cs / 2 + 2);
     });
+    if(MZ.exitT > 0 && MZ.phase === 'play'){ const ex = MZ.exits.find(e => e.c === MZ.c); if(ex){ g.strokeStyle = '#7cf0a8'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(mzCx(ex.c), mzCy(-1), cs * 0.45, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, MZ.exitT / 0.45)); g.stroke(); } }
     if(MZ.ptr && MZ.phase === 'play'){ g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(MZ.ptr.x, MZ.ptr.y - mzLift(), cs * 0.28, 0, 6.283); g.fill(); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; g.stroke(); }
     // the hero: a little person floating with two balloons, one for the consonant and one for the vowel
     const u = cs / 48, walking = MZ.walkT > 0, ph = walking ? Math.sin(performance.now() / 70) : 0, bob = walking ? -Math.abs(ph) * 1.5 * u : Math.sin(performance.now() / 600) * 1.5 * u;
