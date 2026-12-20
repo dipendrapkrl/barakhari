@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nepali voice test</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#14123a;color:#f2ecff;margin:0;padding:14px;max-width:760px;margin:auto}
+  h1{font-size:1.2rem;margin:.2em 0} h2{font-size:1rem;margin:1.2em 0 .4em;color:#c9bff0}
+  select,button{font:inherit;border-radius:10px;border:0;padding:10px 12px}
+  select{background:#2a2663;color:#fff} .go{background:#ffb627;color:#1b1630;font-weight:700}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grid{display:flex;flex-wrap:wrap;gap:6px}
+  .grid button{background:#fff;color:#1b1630;font-size:1.4rem;min-width:52px;padding:8px 10px}
+  .words button{font-size:1.1rem}
+  #status{margin:8px 0;color:#7cf0a8;min-height:1.4em} #log{font-size:.85rem;color:#a79bc4;white-space:pre-wrap}
+  label{display:flex;gap:6px;align-items:center}
+  .small{font-size:.8rem;color:#a79bc4}
+</style>
+</head>
+<body>
+<h1>Nepali voice test</h1>
+<div class="small">Compares the in-browser <b>Sakhiya</b> voice with this device's own voice. Tap letters, words and the sentence; note which sound right.</div>
+
+<h2>1. Pick a model and load it</h2>
+<div class="row">
+  <select id="model">
+    <option value="sakhiya-2-femto">sakhiya-2-femto (tiny, ~0.1 MB)</option>
+    <option value="sakhiya-2-nano">sakhiya-2-nano (~0.2 MB)</option>
+    <option value="sakhiya-2-lite">sakhiya-2-lite (~1.6 MB)</option>
+    <option value="sakhiya-laya" selected>sakhiya-laya (~5 MB)</option>
+    <option value="sakhiya-2">sakhiya-2 (~10 MB)</option>
+    <option value="sakhiya-studio-mini">sakhiya-studio-mini (~13 MB, default)</option>
+  </select>
+  <button class="go" id="load">Load model</button>
+</div>
+<div id="status">Not loaded yet.</div>
+
+<h2>2. Which voice plays when you tap?</h2>
+<div class="row">
+  <label><input type="radio" name="eng" value="sak" checked> Sakhiya</label>
+  <label><input type="radio" name="eng" value="dev"> This device's voice</label>
+</div>
+
+<h2>Sentence</h2>
+<div class="grid words" id="sent"></div>
+<h2>Words</h2>
+<div class="grid words" id="words"></div>
+<h2>Vowels</h2>
+<div class="grid" id="vowels"></div>
+<h2>Consonants</h2>
+<div class="grid" id="cons"></div>
+<h2>Letters with a vowel sign</h2>
+<div class="grid" id="combo"></div>
+<h2>Log</h2>
+<div id="log"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const SENT = ['नमस्ते, म सखिया हुँ।', 'क र ख को कखरा भनिन्छ।'];
+const WORDS = ['कमल','खरायो','गाई','घर','चरा','छाता','जहाज','झोला','टोपी','डमरू','तरकारी','दाइ','नाक','पानी','फूल','बाबा','भालु','माछा','यज्ञ','रोटी','लाडु','वन','शङ्ख','सूर्य','हात','ज्ञान'];
+const VOW = ['अ','आ','इ','ई','उ','ऊ','ऋ','ए','ऐ','ओ','औ','अं','अः'];
+const CONS = ['क','ख','ग','घ','ङ','च','छ','ज','झ','ञ','ट','ठ','ड','ढ','ण','त','थ','द','ध','न','प','फ','ब','भ','म','य','र','ल','व','श','ष','स','ह','क्ष','त्र','ज्ञ'];
+const COMBO = ['का','कि','की','कु','कू','के','कै','को','कौ','कं','कः','पा','पि','पु','पे','पो','मा','मि','मु','मो'];
+let voice = null, loadedModel = '';
+const log = t => { $('#log').textContent = t + '\n' + $('#log').textContent; };
+
+function say(text){
+  const eng = document.querySelector('input[name=eng]:checked').value;
+  if(eng === 'dev'){
+    try{
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+      const v = vs.find(x => /^ne/i.test(x.lang)) || vs.find(x => /^hi/i.test(x.lang));
+      if(v){ u.voice = v; u.lang = v.lang; } else { u.lang = 'ne-NP'; }
+      speechSynthesis.speak(u); log('device [' + (v ? v.lang : 'default') + '] ' + text);
+    }catch(e){ log('device voice failed: ' + e); }
+    return;
+  }
+  if(!voice){ $('#status').textContent = 'Load a model first (step 1).'; return; }
+  const t0 = performance.now();
+  Promise.resolve(voice.play(text)).then(() => log('sakhiya ' + loadedModel + ' · ' + Math.round(performance.now() - t0) + ' ms · ' + text))
+    .catch(e => log('play failed: ' + e));
+}
+function fill(id, items, tight){
+  const box = $(id);
+  items.forEach(t => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => say(t); box.appendChild(b); });
+}
+fill('#sent', SENT); fill('#words', WORDS); fill('#vowels', VOW); fill('#cons', CONS); fill('#combo', COMBO);
+
+$('#load').onclick = async () => {
+  const id = $('#model').value, st = $('#status'); st.style.color = '#ffd166'; st.textContent = 'Loading ' + id + ' ...';
+  const t0 = performance.now();
+  try{
+    if(!window.Sakhiya){
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://nikithamal.github.io/Sakhiya/sakhiya.js'; s.onload = ok; s.onerror = () => no(new Error('could not load sakhiya.js (offline or blocked?)')); document.head.appendChild(s); });
+    }
+    voice = await Sakhiya.load({model: id}); loadedModel = id;
+    st.style.color = '#7cf0a8'; st.textContent = 'Loaded ' + id + ' in ' + Math.round(performance.now() - t0) + ' ms. Tap anything below.';
+    log('loaded ' + id + ' in ' + Math.round(performance.now() - t0) + ' ms');
+  }catch(e){ st.style.color = '#ff8a8a'; st.textContent = 'Failed: ' + e.message; log('load failed: ' + e); }
+};
+</script>
+</body>
+</html>
