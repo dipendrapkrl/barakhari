@@ -94,3 +94,8 @@ In the Letter Quiz, Side mode is a two-player game: the left and right sides are
 
 ## Sharing
 `index.html` has a page title and description, Open Graph and Twitter tags (so links shown in WhatsApp, Facebook and similar get a title and the picture `og-image.jpg`), and schema.org data. `robots.txt` and `sitemap.xml` are for search engines. If the site moves to a custom domain, change the address in those tags, in `robots.txt` and in `sitemap.xml`.
+
+## Whole-word voice (Sakhiya)
+
+When a word is composed (Build Words, Word Ladder) or read in Free Writing, the app reads the whole word or sentence with [Sakhiya](https://github.com/NikitHamal/Sakhiya), an in-browser Nepali text-to-speech by NikitHamal (code MIT; the voice model is under the Sakhiya Preview Model License, which asks for attribution). Letters and syllables keep using the recorded Hemkala/Sagar/author voices. It loads the small `sakhiya-2-lite` model in the background the first time one of those tabs opens; until it is ready, offline, or if it fails, words are read syllable by syllable as before. The menu has a "Whole-word voice" switch. `tts-test.html` is an unlinked page for trying the models.
+
