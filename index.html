@@ -145,10 +145,10 @@
   .btn.alt { background:#cfc6dd; color:var(--ink); }
   .msg { min-height:28px; margin-top:12px; font-weight:700; }
   .msg.good { color:var(--good); } .msg.bad { color:var(--bad); }
-  #split, #zap { touch-action:none; }
-  #zap .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
-  #zap .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 8px; font-size:.85rem; white-space:nowrap; margin:0; }
-  #zap .panel > div:first-child .lvlBtn { width:104px; margin:0; }
+  #split, #zap, #maze { touch-action:none; }
+  #zap .panel > div:first-child, #maze .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+  #zap .panel > div:first-child .btn:not(.lvlBtn), #maze .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 8px; font-size:.85rem; white-space:nowrap; margin:0; }
+  #zap .panel > div:first-child .lvlBtn, #maze .panel > div:first-child .lvlBtn { width:104px; margin:0; }
   #split .panel > div:first-child { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
   #split .panel > div:first-child .btn:not(.lvlBtn) { padding:10px 8px; font-size:.85rem; white-space:nowrap; margin:0; }
   #split .panel > div:first-child .lvlBtn { width:104px; margin:0; }
@@ -351,6 +351,7 @@
   <button data-tab="quiz">खेल · Quiz</button>
   <button data-tab="split">🦖 अक्षर छुट्याऊ · Split the Letter</button>
   <button data-tab="zap">🚀 स्वर हान · Zap the Vowel</button>
+  <button data-tab="maze">🧭 भुलभुलैया · Vowel Maze</button>
   <div class="menu-h">Numbers · संख्या</div>
   <button data-tab="nums">संख्या · Numbers</button>
   <div class="menu-h">Settings · सेटिङ</div>
@@ -528,6 +529,14 @@
       <div class="opts" id="qOpts"></div>
       <div class="msg" id="qMsg"></div>
       <div class="hint" id="qScore"></div>
+    </div>
+  </section>
+  <section id="maze">
+    <div class="panel">
+      <div><button class="btn alt" id="mzSay">🔊 Hear again</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="mzLevel"></button></div>
+      <div style="position:relative">
+        <canvas id="mzCanvas" style="width:100%;height:250px;display:block;border-radius:14px;background:#14123a;touch-action:none"></canvas>
+      </div>
     </div>
   </section>
   <section id="zap">
@@ -1555,7 +1564,7 @@ const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Mat
 // three players: stars, best scores, saved sentences and the Easy/Hard choices are kept separately for each.
 // Player 1 keeps the plain keys (so anything saved before players existed stays with player 1); players 2 and 3 use key@p2 / key@p3.
 const PROFILE_DEFAULTS = [{id: 'p1', name: 'Player 1', icon: '🦖'}, {id: 'p2', name: 'Player 2', icon: '🦄'}, {id: 'p3', name: 'Player 3', icon: '🚀'}];
-const PER_PROFILE = new Set(['ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-zp-best', 'ne-zp-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner']);
+const PER_PROFILE = new Set(['ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-zp-best', 'ne-zp-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner']);
 let PROFILES = PROFILE_DEFAULTS, PID = 'p1';
 try{
   const saved = JSON.parse(localStorage.getItem('ne-profiles') || 'null');
@@ -2260,6 +2269,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     bpStopRepeat();
     if(b.dataset.tab !== 'split') slStop();
     if(b.dataset.tab !== 'zap') zpStop();
+    if(b.dataset.tab !== 'maze') mzStop();
     ctLeave();
     if(b.dataset.tab !== 'qletters'){ lqStopRepeat(); clearTimeout(lqTimer); try{ speechSynthesis.cancel(); }catch(e){} }
     document.querySelectorAll('nav button[data-tab]').forEach(x=>x.classList.toggle('active', x===b));
@@ -2273,6 +2283,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     if(b.dataset.tab==='quiz' && !quizCur) newQ();
     if(b.dataset.tab==='split'){ slReset(); }
     if(b.dataset.tab==='zap'){ zpReset(); }
+    if(b.dataset.tab==='maze'){ mzReset(); }
     if(b.dataset.tab==='balloon'){ if(!bpTarget) bpNewTarget(); else bpStartSound(); }
     if(b.dataset.tab==='catch') ctEnter();
     if(b.dataset.tab==='trace') trNew();
@@ -3674,6 +3685,183 @@ $('#zap').addEventListener('pointerdown', e => {
 $('#zpSay').addEventListener('click', () => { if(ZP.q) say(ZP.q.f); });
 window.addEventListener('resize', () => { if($('#zap').classList.contains('show')){ zpSize(); zpDraw(); } });
 document.addEventListener('visibilitychange', () => { if(document.hidden && ZP.state === 'run') zpPause(); });
+
+
+// ---------- Vowel Maze: a consonant carries a vowel on its back through the maze to the letter they make ----------
+let mzEasy = store.get('ne-mz-easy', true), mzBest = store.get('ne-mz-best', 0);
+setLvl($('#mzLevel'), mzEasy);
+$('#mzLevel').addEventListener('click', () => { mzEasy = !mzEasy; store.set('ne-mz-easy', mzEasy); setLvl($('#mzLevel'), mzEasy); mzReset(); });
+const MZ = {state: 'idle', raf: 0, last: 0, W: 300, H: 250, level: 1, lives: 3, score: 0, cols: 5, rows: 7, cs: 50, ox: 0, oy: 54, grid: [], exits: [], q: null, c: 0, r: 0, sc: 0, px: 0, py: 0, stepT: 0, ptr: null, vis: new Set(), phase: 'play', pt: 0, msg: '', msgCol: '#fff', parts: [], shake: 0, flash: 0, bumpT: 0, hit: -1};
+const MZ_TOP = 56;
+const mzCx = c => MZ.ox + (c + 0.5) * MZ.cs, mzCy = r => MZ.oy + (r + 1.5) * MZ.cs;
+function mzSize(){
+  const cv = $('#mzCanvas'); cv.style.height = '250px'; const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if(!r.width) return;
+  cv.style.height = Math.max(250, Math.round(innerHeight - r.top - 30)) + 'px';
+  const over = document.documentElement.scrollHeight - innerHeight; if(over > 0) cv.style.height = Math.max(200, parseFloat(cv.style.height) - over) + 'px';
+  const r2 = cv.getBoundingClientRect(); MZ.W = r2.width; MZ.H = r2.height;
+  cv.width = Math.round(MZ.W * dpr); cv.height = Math.round(MZ.H * dpr); cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  if(MZ.grid.length) mzLayout();
+}
+function mzLayout(){
+  const aw = MZ.W - 16, ah = MZ.H - MZ_TOP - 8;
+  MZ.cs = Math.min(aw / MZ.cols, ah / (MZ.rows + 1));
+  MZ.ox = (MZ.W - MZ.cs * MZ.cols) / 2; MZ.oy = MZ_TOP + (ah - MZ.cs * (MZ.rows + 1)) / 2;
+  MZ.px = mzCx(MZ.c); MZ.py = mzCy(MZ.r);
+}
+function mzMaze(cols, rows){
+  const g = Array.from({length: rows}, () => Array.from({length: cols}, () => ({n: 1, e: 1, s: 1, w: 1, v: 0})));
+  const D = [[-1, 0, 'n', 's'], [0, 1, 'e', 'w'], [1, 0, 's', 'n'], [0, -1, 'w', 'e']];
+  const st = [[Math.floor(Math.random() * rows), Math.floor(Math.random() * cols)]]; g[st[0][0]][st[0][1]].v = 1;
+  while(st.length){
+    const [r, c] = st[st.length - 1], opts = D.filter(d => { const nr = r + d[0], nc = c + d[1]; return nr >= 0 && nc >= 0 && nr < rows && nc < cols && !g[nr][nc].v; });
+    if(!opts.length){ st.pop(); continue; }
+    const d = rand(opts), nr = r + d[0], nc = c + d[1]; g[r][c][d[2]] = 0; g[nr][nc][d[3]] = 0; g[nr][nc].v = 1; st.push([nr, nc]);
+  }
+  return g;
+}
+function mzNew(){
+  const n = mzEasy ? 3 : 4;
+  MZ.cols = mzEasy ? 5 : 7; MZ.rows = (mzEasy ? 7 : 10) + Math.min(1, Math.floor((MZ.level - 1) / 4));
+  const pick = rand(qPool(mzEasy)), vi = MATRAS.indexOf(pick.m);
+  const cands = MATRAS.map((m, i) => ({f: pick.c.ch + m[0], i})).filter(x => x.i !== vi);
+  const forms = shuffle([{f: pick.f, ok: true}, ...distinctPick(cands, [pick.f], n - 1, x => x.f).map(x => ({f: x.f, ok: false}))]);
+  const cols = shuffle([...Array(MZ.cols).keys()]).slice(0, forms.length);
+  MZ.exits = forms.map((x, i) => ({c: cols[i], f: x.f, ok: x.ok}));
+  MZ.q = {c: pick.c.ch, v: CHART_VOWELS[vi].v, f: pick.f};
+  MZ.grid = mzMaze(MZ.cols, MZ.rows);
+  MZ.sc = Math.floor(Math.random() * MZ.cols); mzHome(); mzLayout();
+  MZ.phase = 'play'; MZ.hit = -1; MZ.msg = ''; MZ.stepT = 0;
+}
+function mzHome(){ MZ.c = MZ.sc; MZ.r = MZ.rows - 1; MZ.vis = new Set([MZ.r + ',' + MZ.c]); MZ.px = mzCx(MZ.c); MZ.py = mzCy(MZ.r); }
+function mzReset(){
+  cancelAnimationFrame(MZ.raf); MZ.raf = 0;
+  Object.assign(MZ, {state: 'idle', level: 1, lives: 3, score: 0, parts: [], shake: 0, flash: 0, ptr: null});
+  mzSize(); mzNew(); mzDraw();
+}
+function mzStart(){
+  Object.assign(MZ, {state: 'run', level: 1, lives: 3, score: 0, parts: [], shake: 0, flash: 0, last: performance.now()});
+  mzNew(); MZ.msg = 'Carry the sound to its letter'; MZ.msgCol = '#c9bff0'; say(MZ.q.v);
+  cancelAnimationFrame(MZ.raf); MZ.raf = requestAnimationFrame(mzLoop);
+}
+function mzPause(){ if(MZ.state === 'run'){ MZ.state = 'paused'; cancelAnimationFrame(MZ.raf); mzDraw(); } }
+function mzStop(){ if(MZ.state === 'run' || MZ.state === 'paused') mzReset(); }
+function mzBoom(x, y, col, n){ for(let i = 0; i < n; i++){ const a = Math.random() * 6.283, sp = 60 + Math.random() * 160; MZ.parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.6 + Math.random() * 0.4, t: 0, col, r: 2 + Math.random() * 3}); } }
+function mzCan(c, r, dir){
+  if(r === -1) return dir === 2;
+  const w = MZ.grid[r][c];
+  if(dir === 0) return r > 0 ? !w.n : MZ.exits.some(e => e.c === c);
+  if(dir === 1) return c < MZ.cols - 1 && !w.e;
+  if(dir === 2) return r < MZ.rows - 1 && !w.s;
+  return c > 0 && !w.w;
+}
+function mzStep(){
+  const p = MZ.ptr; if(!p) return;
+  const dx = p.x - mzCx(MZ.c), dy = p.y - mzCy(MZ.r), th = MZ.cs * 0.3, ax = Math.abs(dx), ay = Math.abs(dy);
+  const tries = []; const vert = dy < 0 ? 0 : 2, hor = dx > 0 ? 1 : 3;
+  if(ax >= ay){ if(ax > th) tries.push(hor); if(ay > th) tries.push(vert); } else { if(ay > th) tries.push(vert); if(ax > th) tries.push(hor); }
+  if(!tries.length) return;
+  for(const d of tries){
+    if(mzCan(MZ.c, MZ.r, d)){
+      MZ.r += d === 0 ? -1 : d === 2 ? 1 : 0; MZ.c += d === 1 ? 1 : d === 3 ? -1 : 0; MZ.vis.add(MZ.r + ',' + MZ.c); slBeep(520 + (MZ.vis.size % 5) * 40, 30, 0.05, 0.03);
+      if(MZ.r === -1) mzArrive();
+      return;
+    }
+  }
+  const t = performance.now(); if(t - MZ.bumpT > 350){ MZ.bumpT = t; try{ navigator.vibrate && navigator.vibrate(12); }catch(_){} }
+}
+function mzArrive(){
+  const k = MZ.exits.findIndex(e => e.c === MZ.c), e = MZ.exits[k]; MZ.hit = k; MZ.phase = e.ok ? 'win' : 'lose'; MZ.pt = 0; MZ.ptr = null;
+  if(e.ok){
+    MZ.score++; MZ.level++; addStar(); if(MZ.score > mzBest){ mzBest = MZ.score; store.set('ne-mz-best', mzBest); }
+    MZ.msg = 'शाबास! ' + MZ.q.f; MZ.msgCol = '#7cf0a8'; mzBoom(mzCx(MZ.c), mzCy(-1), '#7cf0a8', 34); say(MZ.q.f); try{ navigator.vibrate && navigator.vibrate(30); }catch(_){}
+  } else {
+    MZ.lives--; MZ.shake = 0.3; MZ.flash = 0.3; MZ.msg = 'That says ' + e.f + ' - try another way'; MZ.msgCol = '#ff8a8a'; mzBoom(mzCx(MZ.c), mzCy(-1), '#ff6b6b', 16); slBeep(220, 90, 0.25, 0.12);
+    try{ navigator.vibrate && navigator.vibrate([70, 40, 70]); }catch(_){}
+    if(MZ.lives <= 0){ MZ.state = 'over'; MZ.msg = 'Answer: ' + MZ.q.f; }
+  }
+}
+function mzLoop(now){
+  if(MZ.state !== 'run') return;
+  const dt = Math.min(0.033, (now - MZ.last) / 1000); MZ.last = now;
+  if(MZ.phase === 'play'){
+    MZ.stepT -= dt; if(MZ.stepT <= 0 && MZ.ptr){ mzStep(); MZ.stepT = mzEasy ? 0.12 : 0.1; }
+  } else {
+    MZ.pt += dt;
+    if(MZ.phase === 'win' && MZ.pt >= 1.7){ mzNew(); MZ.msg = 'Carry the sound to its letter'; MZ.msgCol = '#c9bff0'; say(MZ.q.v); }
+    else if(MZ.phase === 'lose' && MZ.pt >= 0.9){ mzHome(); MZ.phase = 'play'; MZ.hit = -1; MZ.msg = 'Back to the start'; MZ.msgCol = '#c9bff0'; say(MZ.q.v); }
+  }
+  const tx = mzCx(MZ.c), ty = mzCy(MZ.r), k = Math.min(1, dt * 16); MZ.px += (tx - MZ.px) * k; MZ.py += (ty - MZ.py) * k;
+  for(const p of MZ.parts){ p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } MZ.parts = MZ.parts.filter(p => p.t < p.life);
+  if(MZ.shake > 0) MZ.shake -= dt; if(MZ.flash > 0) MZ.flash -= dt;
+  mzDraw(); MZ.raf = requestAnimationFrame(mzLoop);
+}
+function mzDraw(){
+  const cv = $('#mzCanvas'), g = cv.getContext('2d'), W = MZ.W, H = MZ.H, cs = MZ.cs, ox = MZ.ox, oy = MZ.oy;
+  g.save(); g.clearRect(0, 0, W, H);
+  if(MZ.shake > 0) g.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+  if(MZ.flash > 0){ g.fillStyle = 'rgba(228,87,46,.25)'; g.fillRect(0, 0, W, H); }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  // header: level, hearts, message
+  g.font = '700 16px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#f2ecff'; g.fillText('Level ' + MZ.level + ' · ⭐' + MZ.score + ' · Best ' + mzBest, 12, 18);
+  g.textAlign = 'right'; g.fillStyle = '#ff6b6b'; g.fillText('♥'.repeat(Math.max(0, MZ.lives)) + '♡'.repeat(Math.max(0, 3 - MZ.lives)), W - 12, 18);
+  g.textAlign = 'center'; g.font = '700 16px system-ui, sans-serif'; g.fillStyle = MZ.msgCol; g.fillText(MZ.msg, W / 2, 40, W - 20);
+  if(MZ.grid.length){
+    // maze floor and visited trail
+    g.fillStyle = '#1d1a52'; g.beginPath(); g.roundRect(ox, oy + cs, cs * MZ.cols, cs * MZ.rows, 6); g.fill();
+    g.fillStyle = 'rgba(124,240,168,.22)'; MZ.vis.forEach(key => { const [r, c] = key.split(',').map(Number); if(r >= 0){ g.beginPath(); g.arc(mzCx(c), mzCy(r), cs * 0.13, 0, 6.283); g.fill(); } });
+    // start marker
+    g.strokeStyle = 'rgba(124,240,168,.55)'; g.lineWidth = 3; g.setLineDash([5, 4]); g.beginPath(); g.roundRect(mzCx(MZ.sc) - cs * 0.42, mzCy(MZ.rows - 1) - cs * 0.42, cs * 0.84, cs * 0.84, 10); g.stroke(); g.setLineDash([]);
+    // walls
+    g.strokeStyle = '#8d7bea'; g.lineWidth = Math.max(4, cs * 0.09); g.lineCap = 'round'; g.beginPath();
+    for(let r = 0; r < MZ.rows; r++) for(let c = 0; c < MZ.cols; c++){
+      const w = MZ.grid[r][c], x = ox + c * cs, y = oy + (r + 1) * cs;
+      if(w.n && !(r === 0 && MZ.exits.some(e => e.c === c))){ g.moveTo(x, y); g.lineTo(x + cs, y); }
+      if(w.w){ g.moveTo(x, y); g.lineTo(x, y + cs); }
+      if(w.e){ g.moveTo(x + cs, y); g.lineTo(x + cs, y + cs); }
+      if(w.s){ g.moveTo(x, y + cs); g.lineTo(x + cs, y + cs); }
+    }
+    g.stroke();
+    // exit letters in the top row
+    MZ.exits.forEach((e, i) => {
+      const x = ox + e.c * cs, y = oy, hit = MZ.hit === i;
+      g.fillStyle = hit ? (e.ok ? '#7cf0a8' : '#ff8a8a') : '#fff'; g.beginPath(); g.roundRect(x + 4, y + 6, cs - 8, cs - 10, 10); g.fill();
+      g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(cs * 0.52)}px system-ui, sans-serif`; g.fillText(e.f, x + cs / 2, y + cs / 2 + 2);
+    });
+    // the carrier: the consonant with the vowel on its back
+    const s = cs * 0.74, px = MZ.px, py = MZ.py;
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(px, py + s * 0.52, s * 0.4, s * 0.1, 0, 0, 6.283); g.fill();
+    g.fillStyle = '#ffb627'; g.beginPath(); g.roundRect(px - s / 2, py - s / 2, s, s, s * 0.22); g.fill();
+    g.fillStyle = '#1b1630'; g.font = `700 ${Math.round(s * 0.62)}px system-ui, sans-serif`; g.fillText(MZ.q.c, px, py + 2);
+    g.fillStyle = '#1b1630'; g.beginPath(); g.arc(px - s * 0.22, py + s * 0.58, s * 0.09, 0, 6.283); g.arc(px + s * 0.22, py + s * 0.58, s * 0.09, 0, 6.283); g.fill();
+    g.save(); g.translate(px - s * 0.38, py - s * 0.5); g.rotate(-0.28);
+    g.fillStyle = '#fff'; g.strokeStyle = '#e4572e'; g.lineWidth = 2; g.beginPath(); g.roundRect(-s * 0.3, -s * 0.3, s * 0.6, s * 0.6, 6); g.fill(); g.stroke();
+    g.fillStyle = '#e4572e'; g.font = `700 ${Math.round(s * 0.36)}px system-ui, sans-serif`; g.fillText(MZ.q.v, 0, 1); g.restore();
+  }
+  for(const p of MZ.parts){ g.globalAlpha = Math.max(0, 1 - p.t / p.life); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); } g.globalAlpha = 1;
+  if(MZ.phase === 'win' && MZ.state === 'run'){
+    const k = Math.min(1, MZ.pt / 0.5), sz = 40 + 90 * Math.sin(Math.min(1, MZ.pt / 1.4) * Math.PI); g.globalAlpha = 0.95; g.fillStyle = '#ffb627'; g.font = `700 ${Math.round(sz * (0.5 + 0.5 * k))}px system-ui, sans-serif`; g.fillText(MZ.q.f, W / 2, H / 2); g.globalAlpha = 1;
+  }
+  if(MZ.state !== 'run'){
+    g.fillStyle = 'rgba(14,12,40,.78)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = '700 22px system-ui, sans-serif';
+    if(MZ.state === 'paused'){ g.fillText('Paused', W / 2, H / 2 - 10); g.font = '600 18px system-ui, sans-serif'; g.fillText('Tap to continue', W / 2, H / 2 + 22); }
+    else if(MZ.state === 'over'){ g.fillText('Game over', W / 2, H / 2 - 40); g.font = '600 18px system-ui, sans-serif'; g.fillText(`Answer: ${MZ.q.f}`, W / 2, H / 2 - 10); g.fillText(`Score ${MZ.score} · Best ${mzBest}`, W / 2, H / 2 + 18); g.fillText('Tap to play again', W / 2, H / 2 + 48); }
+    else { g.fillText('Tap to start', W / 2, H / 2 - 54); g.font = '600 16px system-ui, sans-serif'; g.fillText('Drag your finger to walk the maze', W / 2, H / 2 - 20); g.fillText('The letter carries a vowel on its back', W / 2, H / 2 + 6); g.fillText('Reach the letter they make together', W / 2, H / 2 + 32); g.fillText('Watch out for dead ends!', W / 2, H / 2 + 58); }
+  }
+  g.restore();
+}
+$('#maze').addEventListener('pointerdown', e => {
+  if(e.target.closest('button')) return; e.preventDefault();
+  if(MZ.state === 'paused'){ MZ.state = 'run'; MZ.last = performance.now(); MZ.raf = requestAnimationFrame(mzLoop); return; }
+  if(MZ.state === 'idle' || MZ.state === 'over'){ mzStart(); return; }
+  const r = $('#mzCanvas').getBoundingClientRect(); MZ.ptr = {x: e.clientX - r.left, y: e.clientY - r.top}; MZ.stepT = 0;
+});
+window.addEventListener('pointermove', e => { if(MZ.ptr){ const r = $('#mzCanvas').getBoundingClientRect(); MZ.ptr = {x: e.clientX - r.left, y: e.clientY - r.top}; } });
+window.addEventListener('pointerup', () => { MZ.ptr = null; });
+window.addEventListener('pointercancel', () => { MZ.ptr = null; });
+$('#mzSay').addEventListener('click', () => { if(MZ.q) say(MZ.q.v); });
+window.addEventListener('resize', () => { if($('#maze').classList.contains('show')){ mzSize(); mzDraw(); } });
+document.addEventListener('visibilitychange', () => { if(document.hidden && MZ.state === 'run') mzPause(); });
 
 // a tap anywhere on the game screen (not on a button) jumps
 let slLastTap = 0;
