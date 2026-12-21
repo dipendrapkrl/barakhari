@@ -439,12 +439,13 @@
       <button class="btn alt" id="wrBack">⌫ Back</button>
       <button class="btn alt" id="wrClear">🗑 Clear</button>
       <button class="btn" id="wrSave">💾 Save</button>
+      <button class="btn alt" id="wrListen" hidden>👂 Listen</button>
     </div>
     <p class="hint">Drag a letter inside the box to move it. Drag it out of the box to remove it.</p>
     <h3 class="wr-h">💾 Saved · सुरक्षित</h3>
     <div id="wrSaved"></div>
     <h3 class="wr-h">🎙 Sound bites · सुन्ने</h3>
-    <p class="hint">Record a word or a sentence. The child taps ▶ to listen, then writes it above. Tap a name to rename it.</p>
+    <p class="hint">Record a word or a sentence. The child taps ▶ to listen, then writes it above. Tap a name to pick it: a 👂 Listen button then appears under the writing pad to hear it again. ✏️ renames.</p>
     <div class="wr-bar"><button class="btn" id="sbRec">🎙 Record</button></div>
     <div class="msg" id="sbMsg"></div>
     <div id="sbList"></div>
@@ -2380,6 +2381,7 @@ document.querySelectorAll('nav button[data-tab]').forEach(b=>{
     if(soundMode === 'sakhiya') sakEnsure();
     if(b.dataset.tab !== 'split') slStop();
     if(b.dataset.tab !== 'maze') mzStop();
+    if(b.dataset.tab !== 'writeTab' && sbSel !== null){ sbStopPlay(); sbSelect(null); }
     ctLeave();
     if(b.dataset.tab !== 'qletters'){ lqStopRepeat(); clearTimeout(lqTimer); try{ speechSynthesis.cancel(); }catch(e){} }
     document.querySelectorAll('nav button[data-tab]').forEach(x=>x.classList.toggle('active', x===b));
@@ -2612,7 +2614,7 @@ const sbDB = () => new Promise((ok, no) => {
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 });
 const sbTx = async (mode, fn) => { const db = await sbDB(); return new Promise((ok, no) => { const t = db.transaction('sounds', mode), st = t.objectStore('sounds'), q = fn(st); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); };
-let sbItems = [], sbAudio = null, sbPlayingId = null, sbRecorder = null, sbTimer = null;
+let sbItems = [], sbAudio = null, sbPlayingId = null, sbRecorder = null, sbTimer = null, sbSel = null;
 const sbTime = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 async function sbLoad(){
   try{ sbItems = (await sbTx('readonly', st => st.getAll())).filter(x => x.pid === PID).sort((a, b) => b.id - a.id); }catch(e){ sbItems = []; }
@@ -2621,7 +2623,14 @@ async function sbLoad(){
 function sbRender(){
   const box = $('#sbList');
   if(!sbItems.length){ box.innerHTML = '<p class="wr-empty">No sound bites yet. Press Record and say a word.</p>'; return; }
-  box.innerHTML = sbItems.map(x => `<div class="wr-item" data-id="${x.id}"><button data-act="play" title="Listen">${sbPlayingId === x.id ? '⏹' : '▶'}</button><div class="tx" data-act="rename" style="font-size:1.1rem">${x.name.replace(/</g, '&lt;')} <small style="color:var(--muted)">· ${sbTime(x.ms)}</small></div><button data-act="del" title="Delete">🗑</button></div>`).join('');
+  box.innerHTML = sbItems.map(x => `<div class="wr-item" data-id="${x.id}" style="${sbSel === x.id ? 'outline:3px solid var(--acc2)' : ''}"><button data-act="play" title="Listen">${sbPlayingId === x.id ? '⏹' : '▶'}</button><div class="tx" data-act="select" style="font-size:1.1rem">${x.name.replace(/</g, '&lt;')} <small style="color:var(--muted)">· ${sbTime(x.ms)}</small></div><button data-act="rename" title="Rename">✏️</button><button data-act="del" title="Delete">🗑</button></div>`).join('');
+}
+function sbSelect(id){ sbSel = id; $('#wrListen').hidden = id === null; sbRender(); }      // the 👂 Listen button below the writing pad exists only while a sound is selected
+function sbPlay(x){
+  cancelSound(); sbStopPlay();
+  const a = makeAudio(URL.createObjectURL(x.blob)); sbAudio = a; sbPlayingId = x.id; sbRender();
+  a.onended = a.onerror = () => { if(sbAudio === a){ sbAudio = null; sbPlayingId = null; sbRender(); } URL.revokeObjectURL(a.src); };
+  a.play().catch(() => { if(sbAudio === a){ sbAudio = null; sbPlayingId = null; sbRender(); } });
 }
 function sbStopPlay(){ if(sbAudio){ try{ sbAudio.pause(); }catch(e){} sbAudio = null; } if(sbPlayingId !== null){ sbPlayingId = null; sbRender(); } }
 async function sbRecToggle(){
@@ -2654,19 +2663,20 @@ $('#sbList').addEventListener('click', async e => {
   const x = sbItems.find(v => v.id === +act.closest('.wr-item').dataset.id); if(!x) return;
   if(act.dataset.act === 'play'){
     if(sbPlayingId === x.id){ sbStopPlay(); return; }
-    cancelSound(); sbStopPlay();
-    const a = makeAudio(URL.createObjectURL(x.blob)); sbAudio = a; sbPlayingId = x.id; sbRender();
-    a.onended = a.onerror = () => { if(sbAudio === a){ sbAudio = null; sbPlayingId = null; sbRender(); } URL.revokeObjectURL(a.src); };
-    a.play().catch(() => { if(sbAudio === a){ sbAudio = null; sbPlayingId = null; sbRender(); } });
+    sbSel = x.id; $('#wrListen').hidden = false; sbPlay(x);
+  } else if(act.dataset.act === 'select'){
+    sbSelect(sbSel === x.id ? null : x.id);
   } else if(act.dataset.act === 'rename'){
     const n = prompt('Name for this sound:', x.name); if(n === null || !n.trim()) return;
     x.name = n.trim().slice(0, 30); try{ await sbTx('readwrite', st => st.put(x)); }catch(_){} sbRender();
   } else if(act.dataset.act === 'del'){
     if(!confirm('Delete "' + x.name + '"?')) return;
     if(sbPlayingId === x.id) sbStopPlay();
+    if(sbSel === x.id) sbSelect(null);
     try{ await sbTx('readwrite', st => st.delete(x.id)); }catch(_){} sbLoad();
   }
 });
+$('#wrListen').addEventListener('click', () => { const x = sbItems.find(v => v.id === sbSel); if(x) sbPlay(x); });
 sbLoad();
 function wrRead(tokens, onStep){
   if(!tokens.some(t => t.trim() && !'।,!?'.includes(t))) return;
