@@ -116,7 +116,7 @@
   .wr-sym.space { font-size:1rem; color:var(--muted); min-width:96px; }
   .wr-area { display:flex; flex-wrap:wrap; align-items:flex-end; align-content:flex-start; gap:2px; min-height:120px; max-height:28vh; overflow-y:auto; padding:12px; border-radius:16px; background:#fffaf0; color:#1b1530; box-shadow:0 3px 0 #0b0812 inset; border:3px dashed #cdbfa5; }
   .wr-area.over { border-color:var(--acc); background:#fff3dc; }
-  .wr-t { font-size:2.6rem; line-height:1.25; padding:0 3px; border-radius:8px; cursor:grab; animation:wrPop .25s ease-out; }
+  .wr-t { font-size:2.6rem; line-height:1.25; padding:0 3px; border-radius:8px; cursor:default; animation:wrPop .25s ease-out; }
   .wr-t.sym { color:#c2410c; }
   .wr-t.sp { min-width:34px; border-bottom:3px dotted #cdbfa5; }
   .wr-t.speaking { background:#ffd166; }
@@ -441,7 +441,7 @@
       <button class="btn" id="wrSave">💾 Save</button>
       <button class="btn alt" id="wrListen" hidden>👂 Listen</button>
     </div>
-    <p class="hint">Drag a letter inside the box to move it. Drag it out of the box to remove it.</p>
+    <p class="hint">Use ⌫ Back to remove the last letter, or 🗑 Clear to start again. Tap a letter in the box to hear it.</p>
     <h3 class="wr-h">💾 Saved · सुरक्षित</h3>
     <div id="wrSaved"></div>
     <h3 class="wr-h">🎙 Sound bites · सुन्ने</h3>
@@ -2573,6 +2573,7 @@ function wrEnd(x, y, cancel){
     const i = el.dataset.i;
     const inChart = !!el.closest('#wrWrap');
     g = {inChart, ch:el.dataset.ch, from: i !== undefined ? +i : -1, sym: !!el.dataset.sym, id:e.pointerId, sx:e.clientX, sy:e.clientY, x:e.clientX, y:e.clientY, active:false, touch:e.pointerType !== 'mouse', moved:false};
+    if(g.from >= 0) g.noDrag = true;       // letters already in the writing box cannot be dragged; a tap still plays the sound
   });
   document.addEventListener('pointerdown', e => {
     if(g && g.inChart && g.touch && g.id === e.pointerId) hold = setTimeout(start, 200);   // in the chart a quick swipe scrolls; a short hold picks the letter up
@@ -2582,6 +2583,7 @@ function wrEnd(x, y, cancel){
     g.x = e.clientX; g.y = e.clientY;
     const far = Math.hypot(g.x - g.sx, g.y - g.sy);
     if(!g.active){
+      if(g.noDrag){ if(far > 8) g.moved = true; return; }
       if(g.inChart && g.touch){ if(far > 12){ clearTimeout(hold); g = null; } }   // finger moved first: let the chart scroll
       else if(far > 8) start();
     }
@@ -2591,7 +2593,7 @@ function wrEnd(x, y, cancel){
     if(!g || e.pointerId !== g.id) return;
     clearTimeout(hold);
     if(g.active) wrEnd(e.clientX, e.clientY, cancel);
-    else if(!cancel && g.ch.trim() && !g.sym) say(g.ch);          // a tap plays the sound
+    else if(!cancel && !g.moved && g.ch.trim() && !g.sym) say(g.ch);          // a tap plays the sound
     g = null;
   };
   document.addEventListener('pointerup', e => up(e, false));
