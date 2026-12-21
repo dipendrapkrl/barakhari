@@ -2655,7 +2655,7 @@ async function sbRecToggle(){
     sbLoad();
   };
   rec.start(); btn.classList.add('rec'); btn.textContent = '⏹ Stop 0:00';
-  sbTimer = setInterval(() => { const ms = Date.now() - t0; btn.textContent = '⏹ Stop ' + sbTime(ms); if(ms >= 30000) rec.stop(); }, 250);
+  sbTimer = setInterval(() => { const ms = Date.now() - t0; btn.textContent = '⏹ Stop ' + sbTime(ms); if(ms >= 15000) rec.stop(); }, 250);
 }
 $('#sbRec').addEventListener('click', sbRecToggle);
 $('#sbList').addEventListener('click', async e => {
