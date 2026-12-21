@@ -359,10 +359,10 @@
   <button data-tab="nums">संख्या · Numbers</button>
   <div class="menu-h">Settings · सेटिङ</div>
   <div class="menu-row"><label for="soundSel">🔊 Sound</label>
-  <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="ai-female">Hemkala (girl)</option><option value="ai-male">Sagar (boy)</option><option value="author">Author voice</option></select>
+  <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="ai-female">Hemkala (girl)</option><option value="ai-male">Sagar (boy)</option><option value="author">Author voice</option><option value="sakhiya">Sakhiya (AI)</option></select>
   </div>
   <button id="renameBtn" class="menu-item">✏️ Rename this player</button>
-  <button id="sakBtn" class="menu-item">🗣 Whole-word voice</button>
+  <button id="sakBtn" class="menu-item">🗣 Free Writing voice</button>
   <button id="installBtn" class="menu-item">📲 Install app</button>
   <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
   <div class="menu-ver">Word voice: <a href="https://github.com/NikitHamal/Sakhiya" target="_blank" rel="noopener" style="color:inherit">Sakhiya</a> by NikitHamal</div>
@@ -1655,14 +1655,16 @@ function numFileFor(t){ const i = NUMS.findIndex(n => n.w === t); return i < 0 ?
 // 'ai-female' and 'ai-male' play the Azure Nepali voice clips (made by scripts/neural-voice.mjs); the others play the author's recordings
 const AI_FOLDER = { 'ai-female': 'female', 'ai-male': 'male' };
 function clipFor(t){
-  if(AI_FOLDER[soundMode]) return NEURAL && NEURAL[t] ? `audio/neural/${AI_FOLDER[soundMode]}/${NEURAL[t]}` : null;
+  // Sakhiya makes its sound on the device; until it is ready (or offline) Hemkala's clips stand in for it
+  const folder = AI_FOLDER[soundMode] || (soundMode === 'sakhiya' ? 'female' : null);
+  if(folder) return NEURAL && NEURAL[t] ? `audio/neural/${folder}/${NEURAL[t]}` : null;
   return LETTER_AUDIO[t] || baraFileFor(t); // numbers use the device voice
 }
 // Hemkala ('ai-female') is the default; the device voice is only used for anything without a clip
 let soundMode = store.get('ne-sound', 'ai-female');
 if(soundMode === 'default') soundMode = 'ai-female'; // the old "Default voice" choice was removed
 if(soundMode === 'robot') soundMode = 'author';      // the old "Modded author voice" choice was removed
-const usesClips = () => soundMode === 'author' || !!AI_FOLDER[soundMode];
+const usesClips = () => soundMode === 'author' || soundMode === 'sakhiya' || !!AI_FOLDER[soundMode];
 // text -> clip file for the Nepali AI voices; a voice's menu choice is removed if its clips are not there
 let NEURAL = null;
 function dropAiVoices(keep){
@@ -1697,12 +1699,13 @@ function makeAudio(src){
 // starting any new sound first cancels whatever is playing or still waiting to play (clips, device voice, and the rest of a word being spelled out)
 let playToken = 0, activeOnStep = null;
 // ---------- whole-word voice: Sakhiya (in-browser Nepali text-to-speech by NikitHamal) reads composed words and sentences ----------
-// Letters and syllables keep using the recorded voices; only whole words use this. It loads in the background, and until it is ready (or if it
-// fails, or the device is offline) words are read syllable by syllable as before.
+// It is used everywhere when "Sakhiya" is the chosen voice; otherwise only Free Writing uses it (by default, with its own On/Off in the menu).
+// It loads in the background, and until it is ready (or if it fails, or the device is offline) the recorded clips are used as before.
 const SAK_URL = 'https://nikithamal.github.io/Sakhiya/sakhiya.js', SAK_MODEL = 'sakhiya-2-lite';
+// sakOn: Sakhiya in Free Writing (menu switch)
 let sakOn = store.get('ne-sak', true), sakVoice = null, sakState = 'idle', sakTok = 0, sakBusyUntil = 0, sakPlaying = false;
 function sakEnsure(){
-  if(!sakOn || sakState !== 'idle' || navigator.onLine === false) return;
+  if(sakState !== 'idle' || navigator.onLine === false) return;
   sakState = 'loading';
   const ready = () => window.Sakhiya.load({model: SAK_MODEL}).then(v => { sakVoice = v; sakState = 'ready'; }).catch(() => { sakState = 'failed'; });
   if(window.Sakhiya){ ready(); return; }
@@ -1711,10 +1714,17 @@ function sakEnsure(){
   document.head.appendChild(sc);
 }
 function sakStop(){ sakTok++; try{ if(sakVoice){ (sakVoice.stop || sakVoice.cancel || (() => {})).call(sakVoice); } }catch(e){} }
-// reads `text` as one word/sentence with Sakhiya; parts are the syllables or tokens, highlighted in turn by onStep. Falls back to sayParts.
-function sayWhole(text, parts, gap, onStep, rate, overlap){
+const sakReady = () => !!sakVoice && !stretching();
+// reads `text` as one word/sentence; parts are the syllables or tokens, highlighted in turn by onStep.
+// Sakhiya reads it when it is the chosen voice, or when freeWriting is set and its menu switch is on; otherwise (or until it is ready) sayParts does.
+function sayWhole(text, parts, gap, onStep, rate, overlap, freeWriting = false){
   if(Date.now() < quietUntil) return;
-  if(!(sakOn && sakVoice && !stretching())){ sakEnsure(); return sayParts(parts, gap, onStep, rate, overlap); }
+  const useSak = soundMode === 'sakhiya' || (freeWriting && sakOn);
+  if(!(useSak && sakReady())){ if(useSak) sakEnsure(); return sayParts(parts, gap, onStep, rate, overlap); }
+  sakSpeak(text, parts, onStep, () => sayParts(parts, gap, onStep, rate, overlap));
+}
+// plays text with Sakhiya (only call when sakReady()); fallback runs if it fails
+function sakSpeak(text, parts, onStep, fallback){
   cancelSound(); const my = sakTok; activeOnStep = onStep;
   // never let two Sakhiya sounds overlap: if the previous word is still playing, the newest request starts when it ends
   const busy = () => sakPlaying || Date.now() < sakBusyUntil;
@@ -1726,13 +1736,13 @@ function sayWhole(text, parts, gap, onStep, rate, overlap){
     const finish = () => { if(my !== sakTok || failed) return; if(onStep) onStep(-1); if(activeOnStep === onStep) activeOnStep = null; };
     try{
       Promise.resolve(sakVoice.play(text)).then(() => { clearTimeout(give); sakPlaying = false; sakBusyUntil = Math.max(Date.now(), t0 + est * 0.6); setTimeout(finish, Math.max(0, est - (Date.now() - t0))); })
-        .catch(() => { clearTimeout(give); sakPlaying = false; failed = true; sakBusyUntil = 0; if(my === sakTok) sayParts(parts, gap, onStep, rate, overlap); });
-    }catch(e){ failed = true; sakBusyUntil = 0; sayParts(parts, gap, onStep, rate, overlap); }
+        .catch(() => { clearTimeout(give); sakPlaying = false; failed = true; sakBusyUntil = 0; if(my === sakTok) fallback(); });
+    }catch(e){ failed = true; sakBusyUntil = 0; fallback(); }
   };
   const tryGo = () => { if(my !== sakTok) return; if(busy()) setTimeout(tryGo, 60); else go(); };
   tryGo();
 }
-function setSakBtn(){ const b = $('#sakBtn'); if(b){ b.textContent = '🗣 Whole-word voice: ' + (sakOn ? 'On' : 'Off'); } }
+function setSakBtn(){ const b = $('#sakBtn'); if(b){ b.textContent = '🗣 Free Writing voice (Sakhiya): ' + (sakOn ? 'On' : 'Off'); } }
 function cancelSound(){
   sakStop();
   playToken++;
@@ -1742,6 +1752,13 @@ function cancelSound(){
 let quietUntil = 0;        // set while the last tab is reopened after a refresh, so nothing speaks by itself
 function say(text){
   if(Date.now() < quietUntil) return;
+  if(soundMode === 'sakhiya'){
+    if(sakReady()){ sakSpeak(text, [text], null, () => sayClip(text)); return; }
+    sakEnsure();
+  }
+  sayClip(text);
+}
+function sayClip(text){
   cancelSound();
   // a recording plays if one exists; if the file is missing, the device voice is used instead
   if(usesClips()){ const clip = clipFor(text); if(clip){ const a = makeAudio(clip); a.onerror = () => speakDevice(text); a.play().catch(() => speakDevice(text)); return; } }
@@ -2224,9 +2241,10 @@ document.getElementById('clearBtn').addEventListener('click', async () => {
 // sound choice: author recordings or the device voice
 const soundSel = document.getElementById('soundSel');
 soundSel.value = soundMode;
-soundSel.addEventListener('change', e => { soundMode = e.target.value; store.set('ne-sound', soundMode); setSoundBtns(); });
-// a button beside each Hear button: switches between Hemkala, Sagar and the author's voice
-const SOUND_MODES = [['ai-female', 'Hemkala'], ['ai-male', 'Sagar'], ['author', 'Author']];
+soundSel.addEventListener('change', e => { soundMode = e.target.value; store.set('ne-sound', soundMode); setSoundBtns(); if(soundMode === 'sakhiya') sakEnsure(); });
+if(soundMode === 'sakhiya') sakEnsure();
+// a button beside each Hear button: switches between Hemkala, Sagar, the author's voice and Sakhiya
+const SOUND_MODES = [['ai-female', 'Hemkala'], ['ai-male', 'Sagar'], ['author', 'Author'], ['sakhiya', 'Sakhiya']];
 function setSoundBtns(){
   const name = (SOUND_MODES.find(m => m[0] === soundMode) || ['', 'Author'])[1];
   document.querySelectorAll('.soundBtn').forEach(b => { b.textContent = '🎚 Voice: ' + name; });
@@ -2237,6 +2255,7 @@ document.querySelectorAll('.soundBtn').forEach(b => b.addEventListener('click', 
   store.set('ne-sound', soundMode);
   soundSel.value = soundMode;
   setSoundBtns();
+  if(soundMode === 'sakhiya') sakEnsure();
   // play the current sound in the new voice so the change can be heard
   const hear = document.querySelector('section.show [id$="Say"]');
   if(hear) hear.click();
@@ -2302,7 +2321,7 @@ if(GOATCOUNTER_CODE){ const g = document.createElement('script'); g.async = true
 document.querySelectorAll('nav button[data-tab]').forEach(b=>{
   b.addEventListener('click', ()=>{
     bpStopRepeat();
-    if(['words', 'ladder', 'writeTab'].includes(b.dataset.tab)) sakEnsure();
+    if(soundMode === 'sakhiya' || (b.dataset.tab === 'writeTab' && sakOn)) sakEnsure();
     if(b.dataset.tab !== 'split') slStop();
     if(b.dataset.tab !== 'maze') mzStop();
     ctLeave();
@@ -2531,7 +2550,7 @@ $('#wrClear').addEventListener('click', e => {
 });
 function wrRead(tokens, onStep){
   if(!tokens.some(t => t.trim() && !'।,!?'.includes(t))) return;
-  sayWhole(tokens.join(''), tokens, 0, onStep, 1.1, 0.26);
+  sayWhole(tokens.join(''), tokens, 0, onStep, 1.1, 0.26, true);
 }
 $('#wrSay').addEventListener('click', () => wrRead(wr, k => {
   wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === k && n.dataset.ch.trim() !== '' && !'।,!?'.includes(n.dataset.ch)));
