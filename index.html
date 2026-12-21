@@ -2623,7 +2623,7 @@ async function sbLoad(){
 function sbRender(){
   const box = $('#sbList');
   if(!sbItems.length){ box.innerHTML = '<p class="wr-empty">No sound bites yet. Press Record and say a word.</p>'; return; }
-  box.innerHTML = sbItems.map(x => `<div class="wr-item" data-id="${x.id}" style="${sbSel === x.id ? 'outline:3px solid var(--acc2)' : ''}"><button data-act="play" title="Listen">${sbPlayingId === x.id ? '⏹' : '▶'}</button><div class="tx" data-act="select" style="font-size:1.1rem">${x.name.replace(/</g, '&lt;')} <small style="color:var(--muted)">· ${sbTime(x.ms)}</small></div><button data-act="rename" title="Rename">✏️</button><button data-act="del" title="Delete">🗑</button></div>`).join('');
+  box.innerHTML = (listOpen.bites ? sbItems : sbItems.slice(0, LIST_MAX)).map(x => `<div class="wr-item" data-id="${x.id}" style="${sbSel === x.id ? 'outline:3px solid var(--acc2)' : ''}"><button data-act="play" title="Listen">${sbPlayingId === x.id ? '⏹' : '▶'}</button><div class="tx" data-act="select" style="font-size:1.1rem">${x.name.replace(/</g, '&lt;')} <small style="color:var(--muted)">· ${sbTime(x.ms)}</small></div><button data-act="rename" title="Rename">✏️</button><button data-act="del" title="Delete">🗑</button></div>`).join('') + moreBtn('bites', sbItems.length);
 }
 function sbSelect(id){ sbSel = id; $('#wrListen').hidden = id === null; sbRender(); }      // the 👂 Listen button below the writing pad exists only while a sound is selected
 function sbPlay(x){
@@ -2660,6 +2660,7 @@ async function sbRecToggle(){
 $('#sbRec').addEventListener('click', sbRecToggle);
 $('#sbList').addEventListener('click', async e => {
   const act = e.target.closest('[data-act]'); if(!act) return;
+  if(act.dataset.act === 'more'){ listOpen.bites = !listOpen.bites; sbRender(); return; }
   const x = sbItems.find(v => v.id === +act.closest('.wr-item').dataset.id); if(!x) return;
   if(act.dataset.act === 'play'){
     if(sbPlayingId === x.id){ sbStopPlay(); return; }
@@ -2686,11 +2687,14 @@ $('#wrSay').addEventListener('click', () => wrRead(wr, k => {
   wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === k && n.dataset.ch.trim() !== '' && !'।,!?'.includes(n.dataset.ch)));
 }));
 // saved sentences
+// long lists show the newest 5 with a button that expands the rest
+const LIST_MAX = 5, listOpen = {saved: false, bites: false};
+const moreBtn = (key, total) => total <= LIST_MAX ? '' : `<button class="btn alt more-btn" data-act="more" style="width:100%;margin-top:2px">${listOpen[key] ? '▲ Show less' : '▼ Show ' + (total - LIST_MAX) + ' more'}</button>`;
 let wrSaved = store.get('ne-write-saved', []);          // newest first: {id, t:[tokens]}
 function wrRenderSaved(){
   const box = $('#wrSaved');
   if(!wrSaved.length){ box.innerHTML = '<p class="wr-empty">Nothing saved yet. Write something and press Save.</p>'; return; }
-  box.innerHTML = wrSaved.map(x => `<div class="wr-item" data-id="${x.id}"><div class="tx" data-act="load">${x.t.join('')}</div><button data-act="say" title="Read">🔊</button><button data-act="del" title="Delete">🗑</button></div>`).join('');
+  box.innerHTML = (listOpen.saved ? wrSaved : wrSaved.slice(0, LIST_MAX)).map(x => `<div class="wr-item" data-id="${x.id}"><div class="tx" data-act="load">${x.t.join('')}</div><button data-act="say" title="Read">🔊</button><button data-act="del" title="Delete">🗑</button></div>`).join('') + moreBtn('saved', wrSaved.length);
 }
 $('#wrSave').addEventListener('click', e => {
   const text = wr.join('').trim(); if(!text) return;
@@ -2703,6 +2707,7 @@ $('#wrSave').addEventListener('click', e => {
 });
 $('#wrSaved').addEventListener('click', e => {
   const act = e.target.closest('[data-act]'); if(!act) return;
+  if(act.dataset.act === 'more'){ listOpen.saved = !listOpen.saved; wrRenderSaved(); return; }
   const item = act.closest('.wr-item'); const x = wrSaved.find(v => v.id === +item.dataset.id); if(!x) return;
   if(act.dataset.act === 'say') wrRead(x.t);
   else if(act.dataset.act === 'load'){ wr = x.t.slice(); wrSave(); wrRender(); $('#wrArea').scrollIntoView({block:'nearest', behavior:'smooth'}); }

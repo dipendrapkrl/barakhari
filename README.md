@@ -106,5 +106,7 @@ The menu has **📊 Progress**. For each player it shows the last 7 days, a bar 
 
 ## Sound bites (Free Writing)
 
+Both the Saved list and the Sound bites list show the newest 5 and a "Show N more" button that expands the rest (and "Show less" folds it again).
+
 Under the saved sentences in Free Writing there is a **🎙 Sound bites** list. A parent presses Record (up to 15 seconds), says a word or sentence, and presses Stop; the recording is added to the list. The child taps ▶ to listen and then writes it in the box above. Tap ▶ (or a name) to pick a recording: a **👂 Listen** button then appears next to Read/Save under the writing pad and plays the picked one again; it is hidden when nothing is picked or when you leave the tab. ✏️ renames, 🗑 deletes (it asks first). Recordings are kept per player in the browser's own storage on that device (IndexedDB `barakhari-sounds`); they are not uploaded anywhere, and clearing the browser's site data removes them. The microphone must be allowed for the site.
 
