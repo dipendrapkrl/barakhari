@@ -104,3 +104,7 @@ In the Letter Quiz, Side mode is a two-player game: the left and right sides are
 
 The menu has **📊 Progress**. For each player it shows the last 7 days, a bar for each of the last 14 days (green = right answers, red = wrong), and for the chosen day a table by tab with right answers, wrong answers, the percentage correct and the time spent. Right and wrong answers are counted in the quiz and game tabs (Letter Quiz, Say the Letter, Balloon Pop, Catch the Letter, Word Ladder, Build Words, Quiz, Trace Letters, Split the Letter, Vowel Maze); every tab also gets its time, counted only while the screen is being touched. Stats are saved per player on the device (`ne-stats`, `ne-stats@p2`, `ne-stats@p3`) for the last 120 days. Switching player now asks for confirmation first.
 
+## Sound bites (Free Writing)
+
+Under the saved sentences in Free Writing there is a **🎙 Sound bites** list. A parent presses Record (up to 30 seconds), says a word or sentence, and presses Stop; the recording is added to the list. The child taps ▶ to listen and then writes it in the box above. Tap a name to rename a recording, 🗑 to delete it (it asks first). Recordings are kept per player in the browser's own storage on that device (IndexedDB `barakhari-sounds`); they are not uploaded anywhere, and clearing the browser's site data removes them. The microphone must be allowed for the site.
+

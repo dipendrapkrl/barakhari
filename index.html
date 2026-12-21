@@ -127,6 +127,8 @@
   .wr-ghost { position:fixed; z-index:100; pointer-events:none; font-size:3rem; padding:4px 14px; background:#fff; color:#1b1530; border-radius:14px; box-shadow:0 6px 18px rgba(0,0,0,.5); transform:translate(-50%,-130%); }
   .wr-ghost.del { background:#ffd6d6; }
   .wr-h { margin:18px 0 8px; color:var(--acc3); }
+  .btn.rec { background:var(--bad); color:#fff; animation:sbpulse 1s infinite; }
+  @keyframes sbpulse { 50% { opacity:.65; } }
   .wr-item { display:flex; align-items:center; gap:8px; background:var(--card); border-radius:12px; padding:8px 10px; margin-bottom:8px; }
   .wr-item .tx { flex:1; font-size:1.7rem; line-height:1.3; word-break:break-word; cursor:pointer; }
   .wr-item button { flex:none; min-width:44px; min-height:44px; border-radius:10px; border:none; background:#322a48; color:var(--ink); font:inherit; font-size:1.1rem; cursor:pointer; }
@@ -441,6 +443,11 @@
     <p class="hint">Drag a letter inside the box to move it. Drag it out of the box to remove it.</p>
     <h3 class="wr-h">💾 Saved · सुरक्षित</h3>
     <div id="wrSaved"></div>
+    <h3 class="wr-h">🎙 Sound bites · सुन्ने</h3>
+    <p class="hint">Record a word or a sentence. The child taps ▶ to listen, then writes it above. Tap a name to rename it.</p>
+    <div class="wr-bar"><button class="btn" id="sbRec">🎙 Record</button></div>
+    <div class="msg" id="sbMsg"></div>
+    <div id="sbList"></div>
   </section>
 
   <section id="words" class="turn-left">
@@ -2597,6 +2604,70 @@ $('#wrClear').addEventListener('click', e => {
   if(Date.now() - wrClearAsk > 2500){ wrClearAsk = Date.now(); e.target.textContent = '🗑 Sure?'; setTimeout(() => e.target.textContent = '🗑 Clear', 2500); return; }
   wr = []; wrSave(); wrRender(); e.target.textContent = '🗑 Clear'; wrClearAsk = 0;
 });
+
+// ---------- sound bites: recorded words or sentences the child listens to and then writes (kept per player on this device) ----------
+const sbDB = () => new Promise((ok, no) => {
+  const r = indexedDB.open('barakhari-sounds', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('sounds', {keyPath: 'id'});
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+const sbTx = async (mode, fn) => { const db = await sbDB(); return new Promise((ok, no) => { const t = db.transaction('sounds', mode), st = t.objectStore('sounds'), q = fn(st); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); };
+let sbItems = [], sbAudio = null, sbPlayingId = null, sbRecorder = null, sbTimer = null;
+const sbTime = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+async function sbLoad(){
+  try{ sbItems = (await sbTx('readonly', st => st.getAll())).filter(x => x.pid === PID).sort((a, b) => b.id - a.id); }catch(e){ sbItems = []; }
+  sbRender();
+}
+function sbRender(){
+  const box = $('#sbList');
+  if(!sbItems.length){ box.innerHTML = '<p class="wr-empty">No sound bites yet. Press Record and say a word.</p>'; return; }
+  box.innerHTML = sbItems.map(x => `<div class="wr-item" data-id="${x.id}"><button data-act="play" title="Listen">${sbPlayingId === x.id ? '⏹' : '▶'}</button><div class="tx" data-act="rename" style="font-size:1.1rem">${x.name.replace(/</g, '&lt;')} <small style="color:var(--muted)">· ${sbTime(x.ms)}</small></div><button data-act="del" title="Delete">🗑</button></div>`).join('');
+}
+function sbStopPlay(){ if(sbAudio){ try{ sbAudio.pause(); }catch(e){} sbAudio = null; } if(sbPlayingId !== null){ sbPlayingId = null; sbRender(); } }
+async function sbRecToggle(){
+  const btn = $('#sbRec'), msg = $('#sbMsg');
+  if(sbRecorder){ sbRecorder.stop(); return; }
+  if(!navigator.mediaDevices || !window.MediaRecorder){ msg.className = 'msg bad'; msg.textContent = 'Recording is not available in this browser.'; return; }
+  cancelSound(); sbStopPlay();
+  let stream;
+  try{ stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
+  catch(e){ msg.className = 'msg bad'; msg.textContent = 'The microphone is blocked. Allow the microphone for this site, then try again.'; return; }
+  const chunks = [], t0 = Date.now(); let rec;
+  try{ rec = new MediaRecorder(stream); }catch(e){ stream.getTracks().forEach(t => t.stop()); msg.className = 'msg bad'; msg.textContent = 'Recording is not available in this browser.'; return; }
+  sbRecorder = rec; msg.textContent = '';
+  rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = async () => {
+    clearInterval(sbTimer); sbRecorder = null; stream.getTracks().forEach(t => t.stop());
+    btn.textContent = '🎙 Record'; btn.classList.remove('rec');
+    const ms = Date.now() - t0; if(ms < 500 || !chunks.length){ msg.className = 'msg bad'; msg.textContent = 'That was too short. Try again.'; return; }
+    const blob = new Blob(chunks, {type: rec.mimeType || chunks[0].type || 'audio/webm'});
+    try{ await sbTx('readwrite', st => st.put({id: Date.now(), pid: PID, name: 'Sound ' + (sbItems.length + 1), blob, ms})); msg.className = 'msg good'; msg.textContent = 'Saved ✅'; }
+    catch(e){ msg.className = 'msg bad'; msg.textContent = 'Could not save the recording on this device.'; }
+    sbLoad();
+  };
+  rec.start(); btn.classList.add('rec'); btn.textContent = '⏹ Stop 0:00';
+  sbTimer = setInterval(() => { const ms = Date.now() - t0; btn.textContent = '⏹ Stop ' + sbTime(ms); if(ms >= 30000) rec.stop(); }, 250);
+}
+$('#sbRec').addEventListener('click', sbRecToggle);
+$('#sbList').addEventListener('click', async e => {
+  const act = e.target.closest('[data-act]'); if(!act) return;
+  const x = sbItems.find(v => v.id === +act.closest('.wr-item').dataset.id); if(!x) return;
+  if(act.dataset.act === 'play'){
+    if(sbPlayingId === x.id){ sbStopPlay(); return; }
+    cancelSound(); sbStopPlay();
+    const a = makeAudio(URL.createObjectURL(x.blob)); sbAudio = a; sbPlayingId = x.id; sbRender();
+    a.onended = a.onerror = () => { if(sbAudio === a){ sbAudio = null; sbPlayingId = null; sbRender(); } URL.revokeObjectURL(a.src); };
+    a.play().catch(() => { if(sbAudio === a){ sbAudio = null; sbPlayingId = null; sbRender(); } });
+  } else if(act.dataset.act === 'rename'){
+    const n = prompt('Name for this sound:', x.name); if(n === null || !n.trim()) return;
+    x.name = n.trim().slice(0, 30); try{ await sbTx('readwrite', st => st.put(x)); }catch(_){} sbRender();
+  } else if(act.dataset.act === 'del'){
+    if(!confirm('Delete "' + x.name + '"?')) return;
+    if(sbPlayingId === x.id) sbStopPlay();
+    try{ await sbTx('readwrite', st => st.delete(x.id)); }catch(_){} sbLoad();
+  }
+});
+sbLoad();
 function wrRead(tokens, onStep){
   if(!tokens.some(t => t.trim() && !'।,!?'.includes(t))) return;
   sayWhole(tokens.join(''), tokens, 0, onStep, 1.1, 0.26);
