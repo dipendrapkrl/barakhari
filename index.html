@@ -362,10 +362,8 @@
   <select id="soundSel" style="font:inherit;font-size:1rem;padding:6px;border-radius:8px"><option value="ai-female">Hemkala (girl)</option><option value="ai-male">Sagar (boy)</option><option value="author">Author voice</option><option value="sakhiya">Sakhiya (AI)</option></select>
   </div>
   <button id="renameBtn" class="menu-item">✏️ Rename this player</button>
-  <button id="sakBtn" class="menu-item">🗣 Free Writing voice</button>
   <button id="installBtn" class="menu-item">📲 Install app</button>
   <button id="clearBtn" class="menu-item clear-menu">Clear cache</button>
-  <div class="menu-ver">Word voice: <a href="https://github.com/NikitHamal/Sakhiya" target="_blank" rel="noopener" style="color:inherit">Sakhiya</a> by NikitHamal</div>
   <div class="menu-ver" id="buildInfo"></div>
 </nav>
 <main>
@@ -1699,11 +1697,10 @@ function makeAudio(src){
 // starting any new sound first cancels whatever is playing or still waiting to play (clips, device voice, and the rest of a word being spelled out)
 let playToken = 0, activeOnStep = null;
 // ---------- whole-word voice: Sakhiya (in-browser Nepali text-to-speech by NikitHamal) reads composed words and sentences ----------
-// It is used everywhere when "Sakhiya" is the chosen voice; otherwise only Free Writing uses it (by default, with its own On/Off in the menu).
+// It is used only when "Sakhiya" is the chosen voice, for letters and whole words in every section.
 // It loads in the background, and until it is ready (or if it fails, or the device is offline) the recorded clips are used as before.
 const SAK_URL = 'https://nikithamal.github.io/Sakhiya/sakhiya.js', SAK_MODEL = 'sakhiya-2-lite';
-// sakOn: Sakhiya in Free Writing (menu switch)
-let sakOn = store.get('ne-sak', true), sakVoice = null, sakState = 'idle', sakTok = 0, sakBusyUntil = 0, sakPlaying = false;
+let sakVoice = null, sakState = 'idle', sakTok = 0, sakBusyUntil = 0, sakPlaying = false;
 function sakEnsure(){
   if(sakState !== 'idle' || navigator.onLine === false) return;
   sakState = 'loading';
@@ -1716,10 +1713,10 @@ function sakEnsure(){
 function sakStop(){ sakTok++; try{ if(sakVoice){ (sakVoice.stop || sakVoice.cancel || (() => {})).call(sakVoice); } }catch(e){} }
 const sakReady = () => !!sakVoice && !stretching();
 // reads `text` as one word/sentence; parts are the syllables or tokens, highlighted in turn by onStep.
-// Sakhiya reads it when it is the chosen voice, or when freeWriting is set and its menu switch is on; otherwise (or until it is ready) sayParts does.
-function sayWhole(text, parts, gap, onStep, rate, overlap, freeWriting = false){
+// Sakhiya reads it when it is the chosen voice; otherwise (or until it is ready) sayParts does.
+function sayWhole(text, parts, gap, onStep, rate, overlap){
   if(Date.now() < quietUntil) return;
-  const useSak = soundMode === 'sakhiya' || (freeWriting && sakOn);
+  const useSak = soundMode === 'sakhiya';
   if(!(useSak && sakReady())){ if(useSak) sakEnsure(); return sayParts(parts, gap, onStep, rate, overlap); }
   sakSpeak(text, parts, onStep, () => sayParts(parts, gap, onStep, rate, overlap));
 }
@@ -1742,7 +1739,6 @@ function sakSpeak(text, parts, onStep, fallback){
   const tryGo = () => { if(my !== sakTok) return; if(busy()) setTimeout(tryGo, 60); else go(); };
   tryGo();
 }
-function setSakBtn(){ const b = $('#sakBtn'); if(b){ b.textContent = '🗣 Free Writing voice (Sakhiya): ' + (sakOn ? 'On' : 'Off'); } }
 function cancelSound(){
   sakStop();
   playToken++;
@@ -2321,7 +2317,7 @@ if(GOATCOUNTER_CODE){ const g = document.createElement('script'); g.async = true
 document.querySelectorAll('nav button[data-tab]').forEach(b=>{
   b.addEventListener('click', ()=>{
     bpStopRepeat();
-    if(soundMode === 'sakhiya' || (b.dataset.tab === 'writeTab' && sakOn)) sakEnsure();
+    if(soundMode === 'sakhiya') sakEnsure();
     if(b.dataset.tab !== 'split') slStop();
     if(b.dataset.tab !== 'maze') mzStop();
     ctLeave();
@@ -2550,7 +2546,7 @@ $('#wrClear').addEventListener('click', e => {
 });
 function wrRead(tokens, onStep){
   if(!tokens.some(t => t.trim() && !'।,!?'.includes(t))) return;
-  sayWhole(tokens.join(''), tokens, 0, onStep, 1.1, 0.26, true);
+  sayWhole(tokens.join(''), tokens, 0, onStep, 1.1, 0.26);
 }
 $('#wrSay').addEventListener('click', () => wrRead(wr, k => {
   wrArea.querySelectorAll('.wr-t').forEach(n => n.classList.toggle('speaking', k >= 0 && +n.dataset.i === k && n.dataset.ch.trim() !== '' && !'।,!?'.includes(n.dataset.ch)));
@@ -3868,7 +3864,7 @@ $('#mzX').addEventListener('click', () => { mzFull(false); mzReset(); });
 window.addEventListener('resize', () => { if($('#maze').classList.contains('show')){ mzSize(); mzDraw(); } });
 document.addEventListener('visibilitychange', () => { if(document.hidden && MZ.state === 'run') mzPause(); });
 
-setSakBtn(); $('#sakBtn').addEventListener('click', () => { sakOn = !sakOn; store.set('ne-sak', sakOn); setSakBtn(); if(sakOn) sakEnsure(); });
+
 // a tap anywhere on the game screen (not on a button) jumps
 let slLastTap = 0;
 ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => { SL.held = false; }));

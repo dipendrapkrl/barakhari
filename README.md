@@ -26,7 +26,7 @@ A simple, free web page that teaches Nepali letters (वर्णमाला) a
 ### Sound
 - **Hemkala (girl, the default) and Sagar (boy):** clips made once with Azure's two neural Nepali voices for every letter, barakhari, word and number, so words sound Nepali, not Hindi, on every device. Anything without a clip uses the device's text-to-speech voice (Nepali, or Hindi if the device has none).
 - **Author voice:** plays recorded audio of each letter and combination.
-- **Sakhiya:** an on-device Nepali text-to-speech voice (needs the internet the first time). Free Writing uses it by default; elsewhere only when chosen.
+- **Sakhiya:** an on-device Nepali text-to-speech voice (needs the internet the first time). Used only when chosen, in every section.
 - Compound syllables are spoken in parts with short pauses, so a word can be sounded out.
 
 ### Other
@@ -98,5 +98,5 @@ In the Letter Quiz, Side mode is a two-player game: the left and right sides are
 
 ## Whole-word voice (Sakhiya)
 
-[Sakhiya](https://github.com/NikitHamal/Sakhiya) is an in-browser Nepali text-to-speech by NikitHamal (code MIT; the voice model is under the Sakhiya Preview Model License, which asks for attribution). It is a fourth choice in the voice menu (and the 🎚 Voice button), next to Hemkala, Sagar and the author voice: chosen, it reads letters and whole words everywhere (words that are spelled out syllable by syllable still use Hemkala's clips for each syllable). It is never the default, except in Free Writing, where sentences are read with it whatever voice is chosen; the menu's "Free Writing voice (Sakhiya)" switch turns that off. It loads the small `sakhiya-2-lite` model in the background when it is first needed; until it is ready, offline, or if it fails, Hemkala's clips (or syllable-by-syllable reading) are used instead. `tts-test.html` is an unlinked page for trying the models.
+[Sakhiya](https://github.com/NikitHamal/Sakhiya) is an in-browser Nepali text-to-speech by NikitHamal (code MIT; the voice model is under the Sakhiya Preview Model License, which asks for attribution). It is a fourth choice in the voice menu (and the 🎚 Voice button), next to Hemkala, Sagar and the author voice: chosen, it reads letters and whole words everywhere (words that are spelled out syllable by syllable still use Hemkala's clips for each syllable). It is never the default; every section, Free Writing included, reads with whichever voice is chosen. It loads the small `sakhiya-2-lite` model in the background when it is first needed; until it is ready, offline, or if it fails, Hemkala's clips (or syllable-by-syllable reading) are used instead. `tts-test.html` is an unlinked page for trying the models.
 
