@@ -32,6 +32,26 @@
   body { margin:0; font-family:'Noto Sans Devanagari', system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:1.2rem; }
   header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; background:var(--acc); color:#fff; }
   header h1 { font-size:1.7rem; margin:0; }
+  #stPanel { position:fixed; inset:0; z-index:3000; background:var(--bg); color:var(--ink); overflow:auto; padding:12px 14px 30px; font-size:1rem; }
+  #stPanel[hidden] { display:none; }
+  .st-top { display:flex; justify-content:space-between; align-items:center; font-size:1.3rem; margin-bottom:8px; }
+  .st-top button, .st-dayhead button { border:0; background:var(--card); color:var(--ink); border-radius:10px; font-size:1.1rem; padding:8px 14px; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  .st-chips { display:flex; gap:8px; margin:8px 0; }
+  .st-chips button { flex:1; border:2px solid transparent; background:var(--card); color:var(--ink); border-radius:12px; padding:8px 4px; font:inherit; box-shadow:0 1px 3px rgba(0,0,0,.2); }
+  .st-chips button.on { border-color:var(--acc2); }
+  .st-week { background:var(--card); border-radius:12px; padding:10px 12px; margin:8px 0; box-shadow:0 1px 3px rgba(0,0,0,.2); line-height:1.5; }
+  .st-strip { display:flex; gap:3px; align-items:flex-end; height:96px; margin:8px 0 2px; }
+  .st-col { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; border-radius:8px; padding:2px 0; font-size:.7rem; color:var(--muted); border:0; background:transparent; font-family:inherit; }
+  .st-col.sel { background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.3); color:var(--ink); font-weight:700; }
+  .st-bar { width:70%; display:flex; flex-direction:column-reverse; min-height:2px; border-radius:4px; overflow:hidden; margin-bottom:3px; }
+  .st-dayhead { display:flex; justify-content:space-between; align-items:center; margin:10px 0 6px; }
+  #stTable table { width:100%; border-collapse:collapse; background:var(--card); border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.2); font-size:.95rem; }
+  #stTable th, #stTable td { padding:8px 6px; text-align:center; border-bottom:1px solid rgba(127,127,140,.25); }
+  #stTable th { background:rgba(127,127,160,.16); font-size:.8rem; color:var(--muted); }
+  #stTable td:first-child, #stTable th:first-child { text-align:left; padding-left:10px; }
+  #stTable tr.tot td { font-weight:700; background:rgba(127,127,160,.12); }
+  .st-empty { background:var(--card); border-radius:12px; padding:18px; text-align:center; color:var(--muted); }
+  .st-note { font-size:.8rem; color:var(--muted); margin-top:10px; }
   #stars { font-weight:700; background:rgba(255,255,255,.2); padding:4px 10px; border-radius:99px; }
   nav { display:flex; flex-wrap:wrap; gap:8px; padding:12px; justify-content:center; }
   nav button { border:none; border-radius:99px; padding:14px 28px; font-size:1.25rem; font:inherit; cursor:pointer; background:#fff; color:var(--ink); box-shadow:0 2px 0 #e6dcc9; }
@@ -338,6 +358,7 @@
 <nav id="mainNav">
   <div class="menu-h">Player · खेलाडी</div>
   <div class="menu-row" id="profileRow" style="flex-wrap:wrap"></div>
+  <button id="statsBtn" class="menu-item">📊 Progress · प्रगति</button>
   <div class="menu-h">Learn · सिक्ने</div>
   <button data-tab="letters" class="active">अक्षर · Letters</button>
   <button data-tab="bara">बाह्रखरी · Barakhari</button>
@@ -555,6 +576,15 @@
   </section>
 </main>
 
+<div id="stPanel" hidden>
+  <div class="st-top"><b>📊 Progress · प्रगति</b><button id="stClose" aria-label="Close">✕</button></div>
+  <div class="st-chips" id="stProfiles"></div>
+  <div class="st-week" id="stWeek"></div>
+  <div class="st-strip" id="stStrip"></div>
+  <div class="st-dayhead"><button id="stPrev">◀</button><b id="stDay"></b><button id="stNext">▶</button></div>
+  <div id="stTable"></div>
+  <div class="st-note">Right and wrong answers count in the quiz and game tabs. Time counts while the screen is being used.</div>
+</div>
 <script>
 const VOWELS = [
   {ch:'अ',r:'a',ex:'अनार',en:'pomegranate',em:'🍎'},
@@ -1559,7 +1589,7 @@ const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Mat
 // three players: stars, best scores, saved sentences and the Easy/Hard choices are kept separately for each.
 // Player 1 keeps the plain keys (so anything saved before players existed stays with player 1); players 2 and 3 use key@p2 / key@p3.
 const PROFILE_DEFAULTS = [{id: 'p1', name: 'Player 1', icon: '🦖'}, {id: 'p2', name: 'Player 2', icon: '🦄'}, {id: 'p3', name: 'Player 3', icon: '🚀'}];
-const PER_PROFILE = new Set(['ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner']);
+const PER_PROFILE = new Set(['ne-stats', 'ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner']);
 let PROFILES = PROFILE_DEFAULTS, PID = 'p1';
 try{
   const saved = JSON.parse(localStorage.getItem('ne-profiles') || 'null');
@@ -1575,7 +1605,27 @@ const curProfile = () => PROFILES.find(p => p.id === PID);
 let stars = store.get('ne-stars', 0);
 const showStars = () => { $('#stars').textContent = curProfile().icon + ' ⭐ ' + stars; };
 showStars();
-function addStar(){ stars++; store.set('ne-stars', stars); showStars(); }
+function addStar(){ stars++; store.set('ne-stars', stars); showStars(); statAdd(tabNow(), 0, 1); }
+
+// ---------- progress: for each player, per day and per tab: right answers, wrong answers and time spent ----------
+const statsKey = pid => pid === 'p1' ? 'ne-stats' : 'ne-stats@' + pid;
+const tabNow = () => (document.querySelector('section.show') || {}).id || '';
+const dayStr = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function statsLoad(pid){ try{ return JSON.parse(localStorage.getItem(statsKey(pid)) || '{}') || {}; }catch(e){ return {}; } }
+function statAdd(tab, i, n, pid){      // i: 0 right, 1 wrong, 2 seconds
+  if(!tab) return;
+  try{
+    const k = statsKey(pid || PID), all = statsLoad(pid || PID), d = dayStr();
+    const day = all[d] = all[d] || {}, a = day[tab] = day[tab] || [0, 0, 0]; a[i] += n;
+    const days = Object.keys(all).sort(); while(days.length > 120) delete all[days.shift()];
+    localStorage.setItem(k, JSON.stringify(all));
+  }catch(e){}
+}
+const statWrong = pid => statAdd(tabNow(), 1, 1, pid);
+// time is counted only while the page is visible and the screen was touched in the last 45 seconds
+let lastTouch = Date.now();
+['pointerdown', 'pointermove', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, () => { lastTouch = Date.now(); }, {passive: true, capture: true}));
+setInterval(() => { if(!document.hidden && Date.now() - lastTouch < 45000) statAdd(tabNow(), 2, 10); }, 10000);
 
 // your recorded letter sounds (audio/01.mp3 ... audio/49.mp3); letters without a clip use the device voice
 const LETTER_AUDIO = {
@@ -1919,6 +1969,7 @@ function starsKey(pid){ return pid === 'p1' ? 'ne-stars' : 'ne-stars@' + pid; }
 function addStarFor(pid){
   if(pid === PID){ addStar(); return; }
   try{ const k = starsKey(pid); localStorage.setItem(k, JSON.stringify((JSON.parse(localStorage.getItem(k) || '0') || 0) + 1)); }catch(e){}
+  statAdd(tabNow(), 0, 1, pid);
 }
 function lqSidesUI(){
   $('#lqSides').hidden = !lqSideOn;
@@ -1990,7 +2041,7 @@ function lqAnswer(btn){
     say('शाबास');
     lqTimer = setTimeout(lqNext, 1800);
   } else {
-    btn.classList.add('wrong');
+    btn.classList.add('wrong'); statWrong(kid ? lqSides[kid] : undefined);
     $('#lqOpts').querySelectorAll('button').forEach(b => { if(b.dataset.v === lqCur.ch) b.classList.add('right'); });
     lqShowLetter(lqCur.ch, 'shake');
     $('#lqMsg').className = 'msg bad'; $('#lqMsg').textContent = `Answer: ${lqCur.ch}`;
@@ -2080,7 +2131,7 @@ function spCheck(heard, alts){
     const L = $('#spLetter');
     L.classList.remove('in', 'shake');
     void L.offsetWidth;
-    L.classList.add('shake');
+    L.classList.add('shake'); statWrong();
     $('#spMsg').className = 'msg bad';
     $('#spMsg').textContent = h ? `Not quite ❌ You said "${heard.trim()}". Try again.` : 'Not quite ❌ Try again.';
   }
@@ -2200,6 +2251,8 @@ function renderProfiles(){
   $('#profileRow').innerHTML = PROFILES.map(p => `<button class="menu-item${p.id === PID ? ' on' : ''}" data-pid="${p.id}" style="width:auto;flex:1 1 30%;text-align:center;padding:10px 6px">${p.icon}<br><small>${p.name}</small></button>`).join('');
   $('#profileRow').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     if(b.dataset.pid === PID) return;
+    const to = PROFILES.find(q => q.id === b.dataset.pid);
+    if(!confirm('Switch to ' + to.icon + ' ' + to.name + '?\n\nThe page will reload and use ' + to.name + "'s stars and settings.")) return;
     try{ localStorage.setItem('ne-profile', JSON.stringify(b.dataset.pid)); }catch(e){}
     location.reload();
   }));
@@ -2679,7 +2732,7 @@ function bpPop(b){
     say('शाबास');
     setTimeout(bpNewTarget, 1500);
   } else {
-    b.classList.add('wrong');
+    b.classList.add('wrong'); statWrong();
     $('#bpMsg').className = 'msg bad'; $('#bpMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
     say(bpTarget.ch);
     setTimeout(() => b.classList.remove('wrong'), 600);
@@ -3027,6 +3080,7 @@ function trCheck(){
   if(dotsOk && cover >= 0.4 && stray <= 0.4){
     trSucceed();
   } else {
+    statWrong();
     $('#trMsg').className = 'msg bad';
     $('#trMsg').textContent = !dotsOk ? 'Touch all the dots, then check again' : (cover < 0.4 ? 'Cover the whole letter, then check again' : 'Stay closer to the letter, then try again');
   }
@@ -3086,7 +3140,7 @@ function ctCatch(b){
     say('शाबास');
     setTimeout(ctNewTarget, 1200);
   } else {
-    b.classList.add('wrong');
+    b.classList.add('wrong'); statWrong();
     $('#ctMsg').className = 'msg bad'; $('#ctMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
     say(ctTarget.ch);
     setTimeout(() => b.classList.remove('wrong'), 500);
@@ -3147,7 +3201,7 @@ function ldPick(t){
       setTimeout(() => sayWhole(ldWord.w, ldWord.s, 150), 900);
     }
   } else {
-    t.classList.add('wrong');
+    t.classList.add('wrong'); statWrong();
     $('#ldMsg').className = 'msg bad';
     $('#ldMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
     say(correct);
@@ -3273,6 +3327,7 @@ function checkWord(){
     // read the word, then move on by itself (unless the child already left this word)
     sayWhole(W.w, W.s, 100, k => { highlightSlot(k); if(k === -1) setTimeout(() => { if(wi === myWord && $('#words.show')) nextWord(); }, 1200); });
   } else {
+    statWrong();
     $('#wMsg').className = 'msg bad'; $('#wMsg').textContent = 'फेरि प्रयास गर्नुहोस् · Try again';
     const spelled = fill.map(ti=>tiles[ti]).join('');
     $('#wMsg').textContent = `गलत! तपाईंले लेख्नुभयो: ${spelled} · Not quite — you wrote ${spelled}`;
@@ -3374,7 +3429,7 @@ function answer(btn){
     $('#qMsg').className = 'msg good'; $('#qMsg').textContent = 'शाबास! Correct';
     setTimeout(newQ, 1000);
   } else {
-    btn.classList.add('wrong');
+    btn.classList.add('wrong'); statWrong();
     $('#qOpts').querySelectorAll('button').forEach(b=>{ if(b.dataset.v===quizCur.form) b.classList.add('right'); });
     $('#qMsg').className = 'msg bad'; $('#qMsg').textContent = `Answer: ${quizCur.form}`;
     setTimeout(newQ, 1600);
@@ -3476,7 +3531,7 @@ function slLoop(now){
   }
   // the right vowel went past without being touched: same question again
   const missed = SL.obs.find(o => o.correct && !o.hit && o.x + bw < px - 6);
-  if(missed){ try{ navigator.vibrate && navigator.vibrate([70, 50, 70]); }catch(_){}      // a double buzz: you missed the right vowel
+  if(missed){ statWrong(); try{ navigator.vibrate && navigator.vibrate([70, 50, 70]); }catch(_){}      // a double buzz: you missed the right vowel
     SL.obs = []; SL.queue = []; $('#slMsg').className = 'msg bad'; $('#slMsg').textContent = `It was ${SL.q.v}. Try again!`; SL.hold = 0.6; slWave(); }
   SL.obs = SL.obs.filter(o => !o.hit && o.x > -80);
   if(SL.state === 'run' && !SL.queue.length && !SL.obs.length && SL.hold <= 0){ slWave(); }
@@ -3494,7 +3549,7 @@ function slRight(o){
   SL.nextIn = 1.4;      // counted in the game loop, so pausing holds it too
 }
 function slWrong(o){
-  SL.lives--; SL.shake = 0.3; SL.flash = 0.3; slBeep(220, 90, 0.25, 0.12);
+  statWrong(); SL.lives--; SL.shake = 0.3; SL.flash = 0.3; slBeep(220, 90, 0.25, 0.12);
   try{ navigator.vibrate && navigator.vibrate(80); }catch(_){}
   if(SL.lives <= 0){
     SL.state = 'over'; $('#slMsg').className = 'msg bad'; $('#slMsg').textContent = `Answer: ${SL.q.v}`; slPrompt(true);
@@ -3572,6 +3627,44 @@ function slDraw(){
   g.restore();
   $('#slScore').textContent = `Score: ${SL.score} · Best: ${slBest}`;
 }
+
+
+// ---------- progress screen ----------
+let stPid = PID, stDate = dayStr();
+const fmtTime = n => n >= 3600 ? Math.floor(n / 3600) + 'h ' + Math.floor(n % 3600 / 60) + 'm' : n >= 60 ? Math.floor(n / 60) + 'm ' + (n % 60 ? (n % 60) + 's' : '') : n + 's';
+const tabLabel = id => { const b = document.querySelector(`nav button[data-tab="${id}"]`); return b ? b.textContent.split('·').pop().trim() : id; };
+const pct = (r, w) => (r + w) ? Math.round(100 * r / (r + w)) + '%' : '–';
+function dayTotals(day){ let r = 0, w = 0, t = 0; for(const k in day){ r += day[k][0]; w += day[k][1]; t += day[k][2]; } return {r, w, t}; }
+function stRender(){
+  const all = statsLoad(stPid), days = [];
+  for(let i = 13; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate() - i); days.push(dayStr(d)); }
+  $('#stProfiles').innerHTML = PROFILES.map(p => `<button data-pid="${p.id}" class="${p.id === stPid ? 'on' : ''}">${p.icon}<br><small>${p.name}</small></button>`).join('');
+  $('#stProfiles').querySelectorAll('button').forEach(b => b.onclick = () => { stPid = b.dataset.pid; stRender(); });
+  // last 7 days summary
+  let wr = 0, ww = 0, wt = 0, active = 0;
+  days.slice(-7).forEach(d => { if(all[d]){ const x = dayTotals(all[d]); wr += x.r; ww += x.w; wt += x.t; if(x.r + x.w + x.t) active++; } });
+  $('#stWeek').innerHTML = `<b>Last 7 days</b><br>✅ ${wr} right · ❌ ${ww} wrong · ${pct(wr, ww)} correct<br>⏱ ${fmtTime(wt)} · played on ${active} day${active === 1 ? '' : 's'}`;
+  // bar strip: one column per day, height = answers that day, green = right, red = wrong
+  const mx = Math.max(10, ...days.map(d => { const x = dayTotals(all[d] || {}); return x.r + x.w; }));
+  $('#stStrip').innerHTML = days.map(d => {
+    const x = dayTotals(all[d] || {}), h = Math.round(64 * (x.r + x.w) / mx), hr = x.r + x.w ? Math.round(h * x.r / (x.r + x.w)) : 0;
+    return `<button class="st-col${d === stDate ? ' sel' : ''}" data-d="${d}"><div class="st-bar" style="height:${h}px"><div style="height:${hr}px;background:var(--good)"></div><div style="height:${h - hr}px;background:var(--bad)"></div></div>${+d.slice(8)}</button>`;
+  }).join('');
+  $('#stStrip').querySelectorAll('button').forEach(b => b.onclick = () => { stDate = b.dataset.d; stRender(); });
+  const dt = new Date(stDate + 'T12:00:00');
+  $('#stDay').textContent = (stDate === dayStr() ? 'Today · ' : '') + dt.toLocaleDateString('en-CA', {weekday: 'short', month: 'short', day: 'numeric'});
+  const day = all[stDate] || {}, order = [...document.querySelectorAll('nav button[data-tab]')].map(b => b.dataset.tab);
+  const rows = order.filter(id => day[id] && (day[id][0] || day[id][1] || day[id][2] >= 10));
+  if(!rows.length){ $('#stTable').innerHTML = '<div class="st-empty">No activity on this day.</div>'; return; }
+  const tot = dayTotals(day);
+  $('#stTable').innerHTML = '<table><tr><th>Tab</th><th>✅</th><th>❌</th><th>Correct</th><th>Time</th></tr>' +
+    rows.map(id => { const [r, w, t] = day[id]; return `<tr><td>${tabLabel(id)}</td><td>${r || '–'}</td><td>${w || '–'}</td><td>${pct(r, w)}</td><td>${fmtTime(t)}</td></tr>`; }).join('') +
+    `<tr class="tot"><td>Total</td><td>${tot.r}</td><td>${tot.w}</td><td>${pct(tot.r, tot.w)}</td><td>${fmtTime(tot.t)}</td></tr></table>`;
+}
+$('#statsBtn').addEventListener('click', () => { document.getElementById('mainNav').classList.remove('open'); stPid = PID; stDate = dayStr(); $('#stPanel').hidden = false; stRender(); });
+$('#stClose').addEventListener('click', () => { $('#stPanel').hidden = true; });
+$('#stPrev').addEventListener('click', () => { const d = new Date(stDate + 'T12:00:00'); d.setDate(d.getDate() - 1); stDate = dayStr(d); stRender(); });
+$('#stNext').addEventListener('click', () => { const d = new Date(stDate + 'T12:00:00'); d.setDate(d.getDate() + 1); if(dayStr(d) <= dayStr()){ stDate = dayStr(d); stRender(); } });
 
 // ---------- Vowel Maze: a consonant carries a vowel on its back through the maze to the letter they make ----------
 let mzEasy = store.get('ne-mz-easy', true), mzBest = store.get('ne-mz-best', 0);
@@ -3725,7 +3818,7 @@ function mzArrive(){
     MZ.score++; MZ.level++; addStar(); if(MZ.score > mzBest){ mzBest = MZ.score; store.set('ne-mz-best', mzBest); }
     MZ.msg = 'शाबास! ' + MZ.q.f; MZ.msgCol = '#7cf0a8'; MZ.popped = false; try{ navigator.vibrate && navigator.vibrate(30); }catch(_){}
   } else {
-    MZ.lives--; MZ.shake = 0.3; MZ.flash = 0.3; MZ.msg = 'That says ' + e.f + ' - try another way'; MZ.msgCol = '#ff8a8a'; mzBoom(mzCx(MZ.c), mzCy(-1), '#ff6b6b', 16); slBeep(220, 90, 0.25, 0.12);
+    statWrong(); MZ.lives--; MZ.shake = 0.3; MZ.flash = 0.3; MZ.msg = 'That says ' + e.f + ' - try another way'; MZ.msgCol = '#ff8a8a'; mzBoom(mzCx(MZ.c), mzCy(-1), '#ff6b6b', 16); slBeep(220, 90, 0.25, 0.12);
     try{ navigator.vibrate && navigator.vibrate([70, 40, 70]); }catch(_){}
     if(MZ.lives <= 0){ MZ.state = 'over'; MZ.msg = 'Answer: ' + MZ.q.f; }
   }
