@@ -32,6 +32,12 @@
   body { margin:0; font-family:'Noto Sans Devanagari', system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:1.2rem; }
   header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; background:var(--acc); color:#fff; }
   header h1 { font-size:1.7rem; margin:0; }
+  #whoPick { position:fixed; inset:0; z-index:5000; background:var(--bg); color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:20px; text-align:center; overflow:auto; }
+  #whoPick[hidden] { display:none; }
+  #whoPick h2 { margin:0; font-size:1.7rem; }
+  #whoPick .who-row { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+  #whoPick button { font:inherit; font-size:1.1rem; min-width:120px; padding:18px 14px; border-radius:20px; border:3px solid var(--acc); background:var(--card, rgba(127,127,127,.15)); color:inherit; cursor:pointer; }
+  #whoPick button span { display:block; font-size:3.2rem; line-height:1.2; }
   #stPanel { position:fixed; inset:0; z-index:3000; background:var(--bg); color:var(--ink); overflow:auto; padding:12px 14px 30px; font-size:1rem; }
   #stPanel[hidden] { display:none; }
   .st-top { display:flex; justify-content:space-between; align-items:center; font-size:1.3rem; margin-bottom:8px; }
@@ -584,6 +590,7 @@
   </section>
 </main>
 
+<div id="whoPick" hidden></div>
 <div id="stPanel" hidden>
   <div class="st-top"><b>📊 Progress · प्रगति</b><button id="stClose" aria-label="Close">✕</button></div>
   <div class="st-chips" id="stProfiles"></div>
@@ -2261,11 +2268,26 @@ function renderProfiles(){
     if(b.dataset.pid === PID) return;
     const to = PROFILES.find(q => q.id === b.dataset.pid);
     if(!confirm('Switch to ' + to.icon + ' ' + to.name + '?\n\nThe page will reload and use ' + to.name + "'s stars and settings.")) return;
-    try{ localStorage.setItem('ne-profile', JSON.stringify(b.dataset.pid)); }catch(e){}
+    try{ localStorage.setItem('ne-profile', JSON.stringify(b.dataset.pid)); sessionStorage.setItem('ne-who-ok', '1'); }catch(e){}
     location.reload();
   }));
 }
 renderProfiles();
+// every time the page opens or reloads, ask who is playing (a profile switch from the menu skips it once)
+(function(){
+  let skip = false;
+  try{ skip = sessionStorage.getItem('ne-who-ok') === '1'; sessionStorage.removeItem('ne-who-ok'); }catch(e){}
+  if(skip) return;
+  const box = $('#whoPick');
+  box.innerHTML = '<h2>Who is playing? · को खेल्दै हुनुहुन्छ?</h2><div class="who-row">' +
+    PROFILES.map(p => `<button data-pid="${p.id}"><span>${p.icon}</span>${p.name}</button>`).join('') + '</div>';
+  box.hidden = false;
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if(b.dataset.pid === PID){ box.hidden = true; return; }
+    try{ localStorage.setItem('ne-profile', JSON.stringify(b.dataset.pid)); sessionStorage.setItem('ne-who-ok', '1'); }catch(e){}
+    location.reload();
+  }));
+})();
 $('#renameBtn').addEventListener('click', () => {
   const n = prompt('Name for ' + curProfile().icon + ' (up to 14 letters):', curProfile().name);
   if(n === null || !n.trim()) return;

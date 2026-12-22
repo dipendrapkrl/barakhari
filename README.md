@@ -90,7 +90,7 @@ Press and hold any Hear button: the sound plays again slowed to 60% speed, with 
 Build Words, Balloon Pop, Catch the Letter, Letter Quiz, Word Ladder, Quiz and Trace Letters each have a speedometer button (green Easy, red Hard) next to Hear. Each page remembers its own level on the device.
 
 ## Players
-The menu starts with three players (🦖 🦄 🚀). Tap one to switch; the page reloads with that player's own stars, best score, saved sentences and Easy/Hard choices. Player 1 keeps everything saved before players existed. Use ✏️ Rename this player in the menu to change a name. Sound, voice and the open tab are shared.
+The menu starts with three players (🦖 🦄 🚀). Tap one to switch; the page reloads with that player's own stars, best score, saved sentences and Easy/Hard choices. Player 1 keeps everything saved before players existed. Use ✏️ Rename this player in the menu to change a name. Sound, voice and the open tab are shared. Every time the page is opened or reloaded it first asks "Who is playing?" so kids do not play in the wrong profile.
 In the Letter Quiz, Side mode is a two-player game: the left and right sides are two players (Player 1 left and Player 2 right to start; tap a name to change who plays that side). Each question belongs to the side it faces, and a right answer gives that player the star and a point on their side's score.
 
 ## Sharing
