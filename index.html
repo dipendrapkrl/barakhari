@@ -378,6 +378,7 @@
   <div class="menu-h">Play · खेल</div>
   <button data-tab="qletters">✨ अक्षर खेल · Letter Quiz</button>
   <button data-tab="spell">🎤 Say the Letter</button>
+  <button data-tab="readw">🗣️ शब्द पढ · Read the Word</button>
   <button data-tab="balloon">🎈 बलुन · Balloon Pop</button>
   <button data-tab="catch">🧺 अक्षर समात · Catch the Letter</button>
   <button data-tab="ladder">🪜 शब्द सिँढी · Word Ladder</button>
@@ -483,6 +484,16 @@
       <div class="msg" id="spState"></div>
       <div class="msg" id="spMsg"></div>
       <div><button class="btn alt" id="spNext">Next →</button> <button class="btn alt soundBtn"></button></div>
+    </div>
+  </section>
+  <section id="readw">
+    <div class="panel">
+      <div class="hint">Read the word aloud. Press the mic, say the word, and the page checks it.</div>
+      <div class="lq-stage"><div class="lq-letter" id="rwWord" style="font-size:min(22vw,7rem);letter-spacing:.02em">आज</div></div>
+      <div><button class="btn" id="rwMic">🎤 Press and read the word</button></div>
+      <div class="msg" id="rwState"></div>
+      <div class="msg" id="rwMsg"></div>
+      <div><button class="btn alt" id="rwHear">🔊 Hear word</button> <button class="btn alt soundBtn"></button> <button class="btn" id="rwNext">Next →</button> <button class="btn alt lvlBtn" id="rwLevel"></button></div>
     </div>
   </section>
   <section id="qletters">
@@ -1604,7 +1615,7 @@ const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Mat
 // three players: stars, best scores, saved sentences and the Easy/Hard choices are kept separately for each.
 // Player 1 keeps the plain keys (so anything saved before players existed stays with player 1); players 2 and 3 use key@p2 / key@p3.
 const PROFILE_DEFAULTS = [{id: 'p1', name: 'Player 1', icon: '🦖'}, {id: 'p2', name: 'Player 2', icon: '🦄'}, {id: 'p3', name: 'Player 3', icon: '🚀'}];
-const PER_PROFILE = new Set(['ne-stats', 'ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner']);
+const PER_PROFILE = new Set(['ne-stats', 'ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner', 'ne-rw-easy']);
 let PROFILES = PROFILE_DEFAULTS, PID = 'p1';
 try{
   const saved = JSON.parse(localStorage.getItem('ne-profiles') || 'null');
@@ -2225,6 +2236,79 @@ function makeWebSpeech(){
 $('#spMic').addEventListener('click', spStart);
 $('#spNext').addEventListener('click', spNewLetter);
 document.querySelector('[data-tab="spell"]').addEventListener('click', () => { if(!spCur) spNewLetter(); });
+
+// ---------- read the word: the word is shown, the child reads it into the microphone, the page checks it ----------
+let rwCur = null, rwLocked = false, rwListening = false, rwDict = null, rwBag = [], rwTries = 0;
+let rwEasy = store.get('ne-rw-easy', true);
+function rwScore(w){ return w.s.reduce((t, y) => t + 2 + ([...y].length === 1 ? 1 : [...y].every((c, k) => k === 0 || 'ािु'.includes(c)) && [...y].length === 2 ? 2 : 3), 0); }   // plain letters 1, simple vowel signs 2, the rest 3 (+2 per piece)
+const rwPool = () => WORDS.filter(w => rwEasy ? rwScore(w) <= 7 : rwScore(w) >= 8);
+// what was heard vs the word: forgiving about sounds that are the same in Nepali (short/long i and u, श ष स, ण न, व ब ...)
+const RW_SAME = {'ई':'इ','ऊ':'उ','ी':'ि','ू':'ु','श':'स','ष':'स','ण':'न','ङ':'न','ञ':'न','व':'ब','ऋ':'रि','ृ':'रि','ँ':'ं'};
+const rwCanon = t => [...String(t || '').normalize('NFC').replace(/[\s.,!?।\-'"\u200c\u200d\u093c]/g, '')].map(c => RW_SAME[c] || c).join('');
+const rwRoman = t => String(t || '').toLowerCase().replace(/[^a-z]/g, '').replace(/aa/g, 'a').replace(/ii|ee/g, 'i').replace(/uu|oo/g, 'u');
+function rwDist(a, b){
+  a = [...a]; b = [...b]; const d = Array.from({length: a.length + 1}, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for(let j = 1; j <= b.length; j++) d[0][j] = j;
+  for(let i = 1; i <= a.length; i++) for(let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function rwHeardOk(text){
+  if(!rwCur || !text) return false;
+  const want = rwCanon(rwCur.w), wantR = rwRoman(rwCur.r);
+  const parts = String(text).split(/[\s.,!?।]+/).filter(Boolean);
+  return [text, ...parts].some(h => {
+    const c = rwCanon(h); if(c && c === want) return true;
+    if(c && [...want].length >= 5 && rwDist(c, want) <= 1) return true;      // long words: one slip is fine
+    const r = rwRoman(h); return !!(r && wantR && r === wantR);                  // English spelling of the sound
+  });
+}
+const rwMatches = (heard, alts) => [heard, ...(alts || [])].some(rwHeardOk);
+function rwNewWord(){
+  if(!rwBag.length) rwBag = shuffle(rwPool().slice()).filter(w => w !== rwCur);
+  if(!rwBag.length) rwBag = rwPool().slice();
+  rwCur = rwBag.pop(); rwLocked = false; rwTries = 0;
+  const L = $('#rwWord'); L.textContent = rwCur.w; L.classList.remove('in', 'shake'); void L.offsetWidth; L.classList.add('in');
+  $('#rwMsg').textContent = ''; $('#rwMsg').className = 'msg'; $('#rwState').textContent = '';
+}
+function rwCheck(heard, alts){
+  if(rwLocked || !rwCur) return;
+  if(rwMatches(heard, alts)){
+    rwLocked = true;
+    $('#rwMsg').className = 'msg good'; $('#rwMsg').textContent = `शाबास! ✅ Correct: ${rwCur.w}`;
+    addStar(); say('शाबास'); setTimeout(rwNewWord, 2200);
+  } else {
+    const L = $('#rwWord'); L.classList.remove('in', 'shake'); void L.offsetWidth; L.classList.add('shake'); statWrong();
+    rwTries++;
+    const h = String(heard || '').trim();
+    $('#rwMsg').className = 'msg bad';
+    $('#rwMsg').textContent = (h ? `Not quite ❌ I heard "${h}". Try again.` : 'Not quite ❌ Try again.') + (rwTries >= 2 ? ' Press 🔊 to hear the word.' : '');
+  }
+}
+function rwStart(){
+  if(!rwDict || rwListening) return;
+  rwListening = true; $('#rwMsg').textContent = '';
+  rwDict.start().catch(() => { rwListening = false; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'The microphone is not allowed here.'; });
+}
+(function(){
+  rwDict = makeWebSpeech();
+  if(!rwDict){ $('#rwMic').disabled = true; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'The microphone is not available in this browser. Use Chrome (or Safari) over the internet.'; return; }
+  rwDict.onFinal(({text, alts}) => { rwListening = false; rwCheck(text, alts); });
+  rwDict.onPartial(({text, alts}) => { if(rwListening && rwMatches(text, alts)) rwCheck(text, alts); });   // accept as soon as the live guess is right
+  rwDict.onError(code => {
+    rwListening = false; $('#rwState').textContent = '';
+    $('#rwMsg').className = 'msg bad';
+    $('#rwMsg').textContent = (code === 'not-allowed' || code === 'service-not-allowed') ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.'
+      : code === 'audio-capture' ? 'No microphone was found.' : code === 'network' ? 'The speech service needs the internet.'
+      : 'I did not hear anything. Press the mic and read the word.';
+  });
+  rwDict.onState(({state}) => { if(state === 'listening') $('#rwState').textContent = '🎙️ Listening… read the word'; else { rwListening = false; $('#rwState').textContent = ''; } });
+})();
+setLvl($('#rwLevel'), rwEasy);
+$('#rwLevel').addEventListener('click', () => { rwEasy = !rwEasy; store.set('ne-rw-easy', rwEasy); setLvl($('#rwLevel'), rwEasy); rwBag = []; rwNewWord(); });
+$('#rwMic').addEventListener('click', rwStart);
+$('#rwNext').addEventListener('click', rwNewWord);
+$('#rwHear').addEventListener('click', () => { if(rwCur) sayWhole(rwCur.w, rwCur.s, 150); });
+document.querySelector('[data-tab="readw"]').addEventListener('click', () => { if(!rwCur) rwNewWord(); });
 
 // ---------- voice choice: Nepali only ----------
 function pickVoice(voices){

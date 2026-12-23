@@ -89,6 +89,9 @@ Press and hold any Hear button: the sound plays again slowed to 60% speed, with 
 ## Easy and Hard (Quiz: Easy uses the plain consonants with the ordinary vowel signs, Hard uses only the advanced ones: क्ष त्र ज्ञ and the signs ृ ं ः. Both have 6 choices)
 Build Words, Balloon Pop, Catch the Letter, Letter Quiz, Word Ladder, Quiz and Trace Letters each have a speedometer button (green Easy, red Hard) next to Hear. Each page remembers its own level on the device.
 
+## 🗣️ शब्द पढ · Read the Word
+A word is shown on the screen. The child presses the mic and reads it aloud; the browser's speech recognition (Chrome, Edge, Safari, needs internet) listens and the page says ✅ or ❌ (and shows what it heard). Sounds that are the same in Nepali are treated alike (short and long i/u, श ष स, ण न, व ब), long words allow one small slip, and an English spelling of the word's sound also counts. 🔊 plays the word, and Easy/Hard picks short simple words or the harder ones. Right and wrong answers and time count in Progress.
+
 ## Players
 The menu starts with three players (🦖 🦄 🚀). Tap one to switch; the page reloads with that player's own stars, best score, saved sentences and Easy/Hard choices. Player 1 keeps everything saved before players existed. Use ✏️ Rename this player in the menu to change a name. Sound, voice and the open tab are shared. Every time the page is opened or reloaded it first asks "Who is playing?" so kids do not play in the wrong profile.
 In the Letter Quiz, Side mode is a two-player game: the left and right sides are two players (Player 1 left and Player 2 right to start; tap a name to change who plays that side). Each question belongs to the side it faces, and a right answer gives that player the star and a point on their side's score.
