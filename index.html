@@ -493,7 +493,7 @@
       <div><button class="btn" id="rwMic">🎤 Press and read the word</button></div>
       <div class="msg" id="rwState"></div>
       <div class="msg" id="rwMsg"></div>
-      <div><button class="btn alt" id="rwHear">🔊 Hear word</button> <button class="btn alt soundBtn"></button> <button class="btn" id="rwNext">Next →</button> <button class="btn alt lvlBtn" id="rwLevel"></button></div>
+      <div><button class="btn alt" id="rwHear">🔊 Hear word</button> <button class="btn alt soundBtn"></button> <button class="btn" id="rwNext">Next →</button> <button class="btn alt lvlBtn" id="rwLevel"></button> <button class="btn alt" id="rwEngine"></button></div>
     </div>
   </section>
   <section id="qletters">
@@ -2292,9 +2292,9 @@ function rwNewWord(){
   const L = $('#rwWord'); L.textContent = rwCur.w; L.classList.remove('in', 'shake'); void L.offsetWidth; L.classList.add('in');
   $('#rwMsg').textContent = ''; $('#rwMsg').className = 'msg'; $('#rwState').textContent = '';
 }
-function rwCheck(heard, alts){
+function rwCheck(heard, alts, verdict){
   if(rwLocked || !rwCur) return;
-  if(rwMatches(heard, alts)){
+  if(verdict ?? rwMatches(heard, alts)){
     rwLocked = true;
     $('#rwMsg').className = 'msg good'; $('#rwMsg').textContent = `शाबास! ✅ Correct: ${rwCur.w}`;
     addStar(); say('शाबास'); setTimeout(rwNewWord, 2200);
@@ -2307,13 +2307,14 @@ function rwCheck(heard, alts){
   }
 }
 function rwStart(){
+  if(rwEngine === 'device') return rwDeviceListen();
   if(!rwDict || rwListening) return;
   rwListening = true; $('#rwMsg').textContent = '';
   rwDict.start().catch(() => { rwListening = false; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'The microphone is not allowed here.'; });
 }
 (function(){
   rwDict = makeWebSpeech();
-  if(!rwDict){ $('#rwMic').disabled = true; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'The microphone is not available in this browser. Use Chrome (or Safari) over the internet.'; return; }
+  if(!rwDict) return;   // no speech recognition in this browser (or in the Android app): only the on-device listener can be used
   rwDict.onFinal(({text, alts}) => { rwListening = false; rwCheck(text, alts); });
   rwDict.onPartial(({text, alts}) => { if(rwListening && rwMatches(text, alts)) rwCheck(text, alts); });   // accept as soon as the live guess is right
   rwDict.onError(code => {
@@ -2328,6 +2329,136 @@ function rwStart(){
 setLvl($('#rwLevel'), rwEasy);
 $('#rwLevel').addEventListener('click', () => { rwEasy = !rwEasy; store.set('ne-rw-easy', rwEasy); setLvl($('#rwLevel'), rwEasy); rwBag = []; rwNewWord(); });
 $('#rwMic').addEventListener('click', rwStart);
+
+// ---------- on-device listener (beta): a Nepali speech model that runs in the page, nothing is uploaded ----------
+// BlackfireAI/nepali-asr-xlsr-300m (CC BY-NC-SA 4.0), made 8-bit ONNX by scripts/convert-asr.py and split into parts in models/asr/.
+// The word on screen is scored against every other word with CTC: right if it fits the sound best (or a word that sounds the same does)
+// and fits nearly as well as what the model freely heard. About 340 MB, downloaded once when this listener is first chosen.
+let rwEngine = (() => { try{ return JSON.parse(localStorage.getItem('ne-rw-engine')); }catch(e){ return null; } })() || (makeWebSpeech() ? 'browser' : 'device');   // one choice for every player: the model is shared
+const ASR = {sess: null, vocab: null, inv: null, loading: null, dir: null, CACHE: 'barakhari-asr-v1', MARGIN: 4,
+  ORT: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js', SITE: 'https://dipendrapkrl.github.io/barakhari/models/asr/'};
+function setRwEngine(){
+  $('#rwEngine').textContent = '👂 Listener: ' + (rwEngine === 'device' ? 'On this device (beta)' : 'Browser');
+  $('#rwMic').disabled = rwEngine === 'browser' && !rwDict;
+  if(rwEngine === 'browser' && !rwDict){ $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'This browser cannot listen. Press 👂 Listener to use the one on this device.'; }
+}
+$('#rwEngine').addEventListener('click', () => {
+  rwEngine = rwEngine === 'device' ? 'browser' : 'device'; try{ localStorage.setItem('ne-rw-engine', JSON.stringify(rwEngine)); }catch(e){}
+  $('#rwMsg').textContent = ''; $('#rwMsg').className = 'msg'; setRwEngine();
+  if(rwEngine === 'device') asrLoad().catch(() => {});
+});
+setRwEngine();
+async function asrCached(url, onProg){
+  const c = await caches.open(ASR.CACHE); const r = await c.match(url);
+  if(r){ const b = await r.blob(); onProg && onProg(b.size); return b; }
+  const res = await fetch(url); if(!res.ok) throw new Error(url + ' ' + res.status);
+  const rd = res.body.getReader(), chunks = [];
+  for(;;){ const {done, value} = await rd.read(); if(done) break; chunks.push(value); onProg && onProg(value.length); }
+  const blob = new Blob(chunks); await c.put(url, new Response(blob)); return blob;
+}
+function asrLoad(){
+  if(ASR.sess) return Promise.resolve();
+  if(ASR.loading) return ASR.loading;
+  const st = t => { if(rwEngine === 'device') $('#rwState').textContent = t; };
+  ASR.loading = (async () => {
+    st('👂 Getting the listener ready…');
+    if(!window.ort) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = ASR.ORT; sc.onload = ok; sc.onerror = () => no(new Error('ort')); document.head.appendChild(sc); });
+    // the model sits next to the page on the website; the Android app does not carry it, so it downloads it from the website
+    let man = null;
+    for(const dir of ['models/asr/', ASR.SITE]){ try{ const r = await fetch(dir + 'manifest.json', {cache: 'no-cache'}); if(r.ok){ man = await r.json(); ASR.dir = dir; break; } }catch(e){} }
+    if(!man) throw new Error('manifest');
+    const abs = u => new URL(ASR.dir + u, location.href).href, keep = new Set([...man.parts, 'vocab.json'].map(abs));
+    const c = await caches.open(ASR.CACHE); for(const req of await c.keys()) if(!keep.has(req.url)) await c.delete(req);
+    ASR.vocab = JSON.parse(await (await asrCached(ASR.dir + 'vocab.json')).text()); ASR.inv = Object.fromEntries(Object.entries(ASR.vocab).map(([k, v]) => [v, k]));
+    let got = 0; const blobs = [];
+    for(const p of man.parts) blobs.push(await asrCached(ASR.dir + p, n => { got += n; st(`👂 Getting the listener (once): ${Math.round(got / 2**20)} / ${Math.round(man.size / 2**20)} MB`); }));
+    const buf = await new Blob(blobs).arrayBuffer();
+    if(buf.byteLength !== man.size){ await caches.delete(ASR.CACHE); throw new Error('incomplete'); }
+    st('👂 Starting the listener…');
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+    ASR.sess = await ort.InferenceSession.create(buf, {executionProviders: ['wasm']});
+    st('');
+  })().catch(e => { ASR.loading = null; st(''); if(rwEngine === 'device'){ $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'The listener could not be downloaded. Check the internet and press the mic to try again.'; } throw e; });
+  return ASR.loading;
+}
+// microphone -> 16 kHz mono; stops by itself after a short pause (or after 5 s)
+let asrStopNow = null;
+async function asrRecord(){
+  const stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true}});
+  const ac = new AudioContext(), src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), chunks = [];
+  let voice = false, quiet = 0; const t0 = performance.now();
+  await new Promise(done => {
+    asrStopNow = done;
+    proc.onaudioprocess = e => {
+      const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
+      let m = 0; for(const v of d) m = Math.max(m, Math.abs(v));
+      if(m > 0.06){ voice = true; quiet = 0; } else if(voice) quiet += d.length / ac.sampleRate;
+      if((voice && quiet > 0.8) || performance.now() - t0 > 5000) done();
+    };
+    src.connect(proc); proc.connect(ac.destination);
+  });
+  asrStopNow = null; proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
+  const n = chunks.reduce((t, c) => t + c.length, 0), all = new Float32Array(n); let o = 0; for(const c of chunks){ all.set(c, o); o += c.length; }
+  const rate = ac.sampleRate; ac.close();
+  if(!voice) return null;
+  const oc = new OfflineAudioContext(1, Math.ceil(n / rate * 16000), 16000), b = oc.createBuffer(1, n, rate); b.copyToChannel(all, 0);
+  const bs = oc.createBufferSource(); bs.buffer = b; bs.connect(oc.destination); bs.start();
+  return (await oc.startRendering()).getChannelData(0);
+}
+function asrPrep(a){
+  let peak = 0; for(const v of a) peak = Math.max(peak, Math.abs(v));
+  const th = peak * 0.08, win = 320; let s = 0, e = a.length;
+  const loud = i => { let m = 0; for(let j = i; j < Math.min(a.length, i + win); j++) m = Math.max(m, Math.abs(a[j])); return m > th; };
+  while(s < a.length && !loud(s)) s += win; while(e > s && !loud(e - win)) e -= win;
+  a = a.subarray(Math.max(0, s - 4800), Math.min(a.length, e + 4800));
+  const pad = 4800, x = new Float32Array(a.length + 2 * pad); x.set(a, pad);
+  for(let i = 0; i < x.length; i++) x[i] += (Math.random() - 0.5) * 2e-4;
+  let m = 0; for(const v of x) m += v; m /= x.length; let v2 = 0; for(const v of x) v2 += (v - m) ** 2; const sd = Math.sqrt(v2 / x.length + 1e-7);
+  for(let i = 0; i < x.length; i++) x[i] = (x[i] - m) / sd; return x;
+}
+const asrLse = (a, b) => a === -Infinity ? b : b === -Infinity ? a : Math.max(a, b) + Math.log1p(Math.exp(-Math.abs(a - b)));
+function asrScore(lp, T, V, text){   // log P(text | sound) per letter, CTC forward algorithm (blank = [PAD])
+  const B = ASR.vocab['[PAD]'], lab = [...text.replace(/ /g, '|')].map(c => ASR.vocab[c] ?? ASR.vocab['[UNK]']);
+  const ext = [B]; for(const l of lab) ext.push(l, B);
+  const S = ext.length; let a = new Float64Array(S).fill(-Infinity); a[0] = lp[ext[0]]; if(S > 1) a[1] = lp[ext[1]];
+  for(let t = 1; t < T; t++){
+    const b = new Float64Array(S);
+    for(let s = 0; s < S; s++){ let v = a[s]; if(s > 0) v = asrLse(v, a[s - 1]); if(s > 1 && ext[s] !== B && ext[s] !== ext[s - 2]) v = asrLse(v, a[s - 2]); b[s] = v + lp[t * V + ext[s]]; }
+    a = b;
+  }
+  return asrLse(a[S - 1], S > 1 ? a[S - 2] : -Infinity) / Math.max(1, lab.length);
+}
+async function asrJudge(samples, want, others){
+  const x = asrPrep(samples), out = await ASR.sess.run({audio: new ort.Tensor('float32', x, [1, x.length])});
+  const [, T, V] = out.logp.dims, lp = out.logp.data, B = ASR.vocab['[PAD]'];
+  let heard = '', prev = -1;
+  for(let t = 0; t < T; t++){ let bi = 0, bv = -Infinity; for(let v = 0; v < V; v++){ const q = lp[t * V + v]; if(q > bv){ bv = q; bi = v; } } if(bi !== prev && bi !== B) heard += ASR.inv[bi]; prev = bi; }
+  heard = heard.replace(/\|/g, ' ').trim();
+  const sameAs = w => rwCanon(w) === rwCanon(want) || rwSkel(w) === rwSkel(want);
+  const wantS = asrScore(lp, T, V, want), heardS = heard ? asrScore(lp, T, V, heard) : -Infinity;
+  let best = want, bestS = wantS;
+  for(const w of others){ const sc = asrScore(lp, T, V, w); if(sc > bestS){ bestS = sc; best = w; } }
+  return {heard, ok: sameAs(best) && (wantS >= heardS - ASR.MARGIN || wantS > -1.5)};
+}
+async function rwDeviceListen(){
+  if(rwListening || rwLocked || !rwCur) return;
+  if(asrStopNow){ asrStopNow(); return; }
+  try{ await asrLoad(); }catch(e){ return; }
+  rwListening = true; $('#rwMsg').textContent = ''; $('#rwMsg').className = 'msg';
+  try{
+    $('#rwState').textContent = '🎙️ Listening… read the word';
+    const samples = await asrRecord();
+    if(!samples){ $('#rwState').textContent = ''; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'I did not hear anything. Press the mic and read the word.'; return; }
+    $('#rwState').textContent = '👂 Checking…';
+    const others = [...new Set(WORDS.map(w => w.w))].filter(w => w !== rwCur.w);
+    const r = await asrJudge(samples, rwCur.w, others);
+    $('#rwState').textContent = '';
+    rwCheck(r.heard, [], r.ok);
+  }catch(e){
+    $('#rwState').textContent = ''; $('#rwMsg').className = 'msg bad';
+    $('#rwMsg').textContent = e && e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.' : 'The listener could not hear the microphone.';
+  }finally{ rwListening = false; }
+}
 $('#rwNext').addEventListener('click', rwNewWord);
 $('#rwHear').addEventListener('click', () => { if(rwCur) sayWhole(rwCur.w, rwCur.s, 150); });
 document.querySelector('[data-tab="readw"]').addEventListener('click', () => { if(!rwCur) rwNewWord(); });
