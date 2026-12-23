@@ -2202,7 +2202,7 @@ function makeWebSpeech(){
   const cb = {final: () => {}, partial: () => {}, state: () => {}, error: () => {}};
   const langs = ['hi-IN', 'ne-NP']; let li = 0, rec = null, retried = false;   // Hindi first: it returns Devanagari reliably; ne-NP often answers in English words
   const begin = () => {
-    let got = false, failed = false; rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
+    let got = false, failed = false; rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 8; rec.continuous = false;
     const t0 = Date.now(), trail = []; const mark = n => trail.push(n + ' ' + ((Date.now() - t0) / 1000).toFixed(1));
     ['audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend', 'nomatch'].forEach(n => { rec['on' + n] = () => mark(n); });
     rec.onstart = () => { mark('start ' + langs[li]); cb.state({state: 'listening'}); };
@@ -2252,14 +2252,36 @@ function rwDist(a, b){
   for(let i = 1; i <= a.length; i++) for(let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
   return d[a.length][b.length];
 }
+// sound skeleton: what the ear hears, ignoring spelling. Aspirated/voiced pairs merge, short/long vowels merge, the hidden "a" after a consonant is dropped,
+// doubled consonants collapse; English letters go through the same rules, so "ghar", गर and घर all become "gr".
+const RW_CONS = {'क':'k','ख':'k','ग':'g','घ':'g','ङ':'n','च':'c','छ':'c','ज':'j','झ':'j','ञ':'n','ट':'t','ठ':'t','ड':'d','ढ':'d','ण':'n','त':'t','थ':'t','द':'d','ध':'d','न':'n','प':'p','फ':'p','ब':'b','भ':'b','म':'m','य':'y','र':'r','ल':'l','व':'b','श':'s','ष':'s','स':'s','ह':'h','ळ':'l'};
+const RW_VOW = {'अ':'','आ':'a','ा':'a','इ':'i','ई':'i','ि':'i','ी':'i','उ':'u','ऊ':'u','ु':'u','ू':'u','ए':'e','ऐ':'e','े':'e','ै':'e','ओ':'o','औ':'o','ो':'o','ौ':'o','ऋ':'ri','ृ':'ri','ऑ':'o','ॉ':'o'};
+function rwSkel(t){
+  t = String(t || '').normalize('NFD').replace(/[\u093c]/g, '').normalize('NFC').toLowerCase();
+  let o = '';
+  if(/[\u0900-\u097f]/.test(t)){
+    for(const ch of t){ if(RW_CONS[ch]) o += RW_CONS[ch]; else if(RW_VOW[ch] !== undefined) o += RW_VOW[ch]; else if(/[a-z]/.test(ch)) o += ch; }
+  } else {
+    o = t.replace(/[^a-z]/g, '').replace(/aa/g, 'A').replace(/ee|ii|ea/g, 'i').replace(/oo|uu/g, 'u').replace(/ai|ei|ay/g, 'e').replace(/au|ou|aw/g, 'o')
+      .replace(/ch/g, 'c').replace(/sh|ss/g, 's').replace(/([a-z])h/g, '$1').replace(/q|k+/g, 'k').replace(/z/g, 'j').replace(/[vw]/g, 'b').replace(/f/g, 'p').replace(/x/g, 'ks')
+      .replace(/a/g, '').replace(/A/g, 'a');
+  }
+  return o.replace(/(.)\1+/g, '$1');
+}
 function rwHeardOk(text){
   if(!rwCur || !text) return false;
   const want = rwCanon(rwCur.w), wantR = rwRoman(rwCur.r);
   const parts = String(text).split(/[\s.,!?।]+/).filter(Boolean);
-  return [text, ...parts].some(h => {
-    const c = rwCanon(h); if(c && c === want) return true;
-    if(c && [...want].length >= 5 && rwDist(c, want) <= 1) return true;      // long words: one slip is fine
-    const r = rwRoman(h); return !!(r && wantR && r === wantR);                  // English spelling of the sound
+  const cands = [text, ...parts];
+  if(cands.some(h => { const c = rwCanon(h); if(c && c === want) return true; const r = rwRoman(h); return !!(r && wantR && r === wantR); })) return true;
+  // by sound: close enough to this word, and not closer to a different word of the same level (so a blurry read still lands on the right word)
+  const mine = rwSkel(rwCur.w); if(!mine) return false;
+  const pool = rwPool().concat(WORDS.filter(w => w === rwCur));
+  return cands.some(h => {
+    const k = rwSkel(h); if(!k || k.length < 1) return false;
+    const d = rwDist(k, mine), n = Math.max(k.length, mine.length);
+    if(d / n > 0.34) return false;
+    return !pool.some(w => w !== rwCur && (w._k = w._k || rwSkel(w.w)) !== mine && rwDist(k, w._k) < d);
   });
 }
 const rwMatches = (heard, alts) => [heard, ...(alts || [])].some(rwHeardOk);
