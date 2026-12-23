@@ -1,0 +1,16 @@
+{
+ "model": "BlackfireAI/nepali-asr-xlsr-300m",
+ "license": "CC BY-NC-SA 4.0",
+ "size": 355108394,
+ "sha256": "a90e0e243ad8f142cae6169e59add438ef7ab6fc7d9f7446eb85e845fcb0188b",
+ "parts": [
+  "model.int8.onnx.part00",
+  "model.int8.onnx.part01",
+  "model.int8.onnx.part02",
+  "model.int8.onnx.part03",
+  "model.int8.onnx.part04",
+  "model.int8.onnx.part05",
+  "model.int8.onnx.part06",
+  "model.int8.onnx.part07"
+ ]
+}

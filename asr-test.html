@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nepali listening test</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#14123a;color:#f2ecff;margin:0;padding:14px;max-width:760px;margin:auto}
+  h1{font-size:1.2rem;margin:.2em 0} h2{font-size:1rem;margin:1.2em 0 .4em;color:#c9bff0}
+  select,button,input{font:inherit;border-radius:10px;border:0;padding:10px 12px}
+  select,input{background:#2a2663;color:#fff} .go{background:#ffb627;color:#1b1630;font-weight:700}
+  button{background:#3a3580;color:#fff} button:disabled{opacity:.4}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  #target{font-size:3.2rem;font-weight:700;text-align:center;margin:10px 0;min-height:1.2em}
+  #rec{font-size:1.3rem;padding:16px 26px} #rec.on{background:#e4572e}
+  #status{margin:8px 0;color:#7cf0a8;min-height:1.4em}
+  #verdict{font-size:1.6rem;font-weight:700;margin:8px 0;min-height:1.2em}
+  table{border-collapse:collapse;width:100%;font-size:1rem} td{padding:4px 8px;border-bottom:1px solid #2a2663}
+  td.w{font-size:1.4rem} tr.want td{color:#ffd166} tr.top td{font-weight:700}
+  .bar{height:10px;background:#7cf0a8;border-radius:5px}
+  .small{font-size:.8rem;color:#a79bc4} progress{width:100%}
+  #log{font-size:.8rem;color:#a79bc4;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>Nepali listening test</h1>
+<div class="small">Tries a Nepali speech model that runs on this device (nothing is uploaded): say the word shown and see whether it is heard.
+Model: <a style="color:inherit" href="https://huggingface.co/BlackfireAI/nepali-asr-xlsr-300m" target="_blank" rel="noopener">nepali-asr-xlsr-300m</a> by Blackfire A.I.,
+CC BY-NC-SA 4.0 (non-commercial), converted to ONNX and 8-bit by <code>scripts/convert-asr.py</code>.</div>
+
+<h2>1. Load the model (about 340 MB, once; it is kept on this device)</h2>
+<div class="row"><button class="go" id="load">Load model</button><span id="mstate" class="small"></span></div>
+<progress id="prog" value="0" max="1" hidden></progress>
+
+<h2>2. Pick what to say</h2>
+<div class="row">
+  <select id="kind">
+    <option value="word">Word (vs 5 other words)</option>
+    <option value="bara">Barakhari (vs the other vowel signs)</option>
+    <option value="letter">Letter (vs all letters of its kind)</option>
+  </select>
+  <button id="next">Next ▶</button>
+  <input id="own" placeholder="or type a word" size="10"><button id="useOwn">Use</button>
+</div>
+<div id="target"></div>
+<div class="row">
+  <button id="rec" class="go" disabled>🎙️ Tap and say it</button>
+  <button id="hem" disabled>▶ Test with Hemkala's clip</button>
+  <button id="hemWrong" disabled>▶ Hemkala says a different word</button>
+  <label class="small"><input type="checkbox" id="same" checked> same sound = right (इ/ई, उ/ऊ, श/ष/स, व/ब …)</label>
+</div>
+<div id="status"></div>
+<div id="verdict"></div>
+<div class="small" id="heard"></div>
+<table id="table"></table>
+<h2>Log</h2>
+<div id="log"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+// the model is split into parts under 50 MB (GitHub's limit); manifest.json lists them
+const MODEL_DIR = new URLSearchParams(location.search).get('model') || 'models/asr/';
+const VOCAB_URL = MODEL_DIR + 'vocab.json';
+const CACHE = 'barakhari-asr-v1';
+let sess = null, vocab = null, inv = null, BLANK = 0;
+let WORDS = [], NEURAL = null, cur = null;
+const VOWELS = ['अ','आ','इ','ई','उ','ऊ','ऋ','ए','ऐ','ओ','औ','अं','अः'];
+const CONS = ['क','ख','ग','घ','ङ','च','छ','ज','झ','ञ','ट','ठ','ड','ढ','ण','त','थ','द','ध','न','प','फ','ब','भ','म','य','र','ल','व','श','ष','स','ह','क्ष','त्र','ज्ञ'];
+const MATRAS = ['', 'ा','ि','ी','ु','ू','े','ै','ो','ौ','ं','ः'];
+const SAME = {'ई':'इ','ऊ':'उ','ी':'ि','ू':'ु','श':'स','ष':'स','ण':'न','ङ':'न','ञ':'न','व':'ब','ऋ':'रि','ृ':'रि','ँ':'ं'};
+const canon = t => [...t].map(c => SAME[c] || c).join('');
+const log = m => { $('#log').textContent = m + '\n' + $('#log').textContent; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = [...a]; for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// ---------- word list and Hemkala clips from the main page ----------
+fetch('index.html').then(r => r.text()).then(h => { WORDS = [...new Set([...h.slice(h.indexOf('let WORDS')).matchAll(/\{w:'([^']+)'/g)].map(m => m[1]))]; next(); });
+fetch('audio/neural/index.json').then(r => r.json()).then(j => { NEURAL = j.clips; });
+
+// ---------- model: downloaded once, then kept in Cache Storage ----------
+async function fetchCached(url, onProg){
+  const c = await caches.open(CACHE); let r = await c.match(url);
+  if(r){ const b = await r.blob(); onProg && onProg(b.size); return b; }
+  const res = await fetch(url); if(!res.ok) throw new Error(url + ' ' + res.status);
+  const rd = res.body.getReader(), chunks = [];
+  for(;;){ const {done, value} = await rd.read(); if(done) break; chunks.push(value); onProg && onProg(value.length); }
+  const blob = new Blob(chunks); await c.put(url, new Response(blob)); return blob;
+}
+// every part is kept in Cache Storage by itself, so a broken download only fetches the missing parts again
+async function fetchModel(onProg){
+  const man = await (await fetch(MODEL_DIR + 'manifest.json', {cache: 'no-cache'})).json();
+  const c = await caches.open(CACHE), keep = new Set([...man.parts.map(p => new URL(MODEL_DIR + p, location.href).href), new URL(VOCAB_URL, location.href).href]);
+  for(const req of await c.keys()) if(!keep.has(req.url)) await c.delete(req);   // parts of an older model
+  let got = 0; const blobs = [];
+  for(const p of man.parts) blobs.push(await fetchCached(MODEL_DIR + p, n => { got += n; onProg(got, man.size); }));
+  const buf = await new Blob(blobs).arrayBuffer();
+  if(buf.byteLength !== man.size){ await caches.delete(CACHE); throw new Error('model download was incomplete; try again'); }
+  return buf;
+}
+$('#load').onclick = async () => {
+  $('#load').disabled = true; $('#prog').hidden = false;
+  try{
+    vocab = JSON.parse(await (await fetchCached(VOCAB_URL)).text()); inv = Object.fromEntries(Object.entries(vocab).map(([k, v]) => [v, k])); BLANK = vocab['[PAD]'];
+    const buf = await fetchModel((g, t) => { $('#prog').value = t ? g / t : 0; $('#mstate').textContent = 'downloading ' + Math.round(g / 2**20) + (t ? ' / ' + Math.round(t / 2**20) : '') + ' MB'; });
+    $('#mstate').textContent = 'starting…';
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+    const t0 = performance.now();
+    sess = await ort.InferenceSession.create(buf, {executionProviders: ['wasm']});
+    $('#mstate').textContent = `ready (${Math.round(buf.byteLength / 2**20)} MB, started in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${ort.env.wasm.numThreads} thread)`;
+    $('#prog').hidden = true; $('#rec').disabled = false; $('#hem').disabled = false; $('#hemWrong').disabled = false;
+  }catch(e){ $('#mstate').textContent = 'failed: ' + e.message; $('#load').disabled = false; }
+};
+
+// ---------- what to say, and the look-alikes it is scored against ----------
+function next(){
+  const k = $('#kind').value;
+  if(k === 'word'){ const w = pick(WORDS); setTarget(w, [w, ...shuffle(WORDS.filter(x => x !== w)).slice(0, 5)]); }
+  else if(k === 'bara'){ const c = pick(CONS.slice(0, 33)), m = pick(MATRAS.slice(1)); setTarget(c + m, MATRAS.map(x => c + x)); }
+  else { const g = Math.random() < 0.3 ? VOWELS : CONS; setTarget(pick(g), g); }
+}
+function setTarget(t, opts){ cur = {t, opts: [...new Set([t, ...opts])]}; $('#target').textContent = t; $('#verdict').textContent = ''; $('#heard').textContent = ''; $('#table').innerHTML = ''; $('#status').textContent = ''; }
+$('#next').onclick = next; $('#kind').onchange = next;
+$('#useOwn').onclick = () => { const w = $('#own').value.trim(); if(w) setTarget(w, [w, ...shuffle(WORDS.filter(x => x !== w)).slice(0, 5)]); };
+
+// ---------- audio: 16 kHz mono, quiet padding at both ends, normalised like the model expects ----------
+async function to16k(audioBuf){
+  const len = Math.ceil(audioBuf.duration * 16000), oc = new OfflineAudioContext(1, len, 16000);
+  const s = oc.createBufferSource(); s.buffer = audioBuf; s.connect(oc.destination); s.start(); return (await oc.startRendering()).getChannelData(0);
+}
+function trim(a){   // cut long silence at both ends, keep 0.3 s around the speech
+  let peak = 0; for(const v of a) peak = Math.max(peak, Math.abs(v));
+  const th = peak * 0.08, win = 320; let s = 0, e = a.length;
+  const loud = i => { let m = 0; for(let j = i; j < Math.min(a.length, i + win); j++) m = Math.max(m, Math.abs(a[j])); return m > th; };
+  while(s < a.length && !loud(s)) s += win; while(e > s && !loud(e - win)) e -= win;
+  return a.subarray(Math.max(0, s - 4800), Math.min(a.length, e + 4800));
+}
+function prep(a){
+  const pad = 4800, x = new Float32Array(a.length + 2 * pad); x.set(a, pad);
+  for(let i = 0; i < x.length; i++) x[i] += (Math.random() - 0.5) * 2e-4;
+  let m = 0; for(const v of x) m += v; m /= x.length; let v2 = 0; for(const v of x) v2 += (v - m) ** 2; const sd = Math.sqrt(v2 / x.length + 1e-7);
+  for(let i = 0; i < x.length; i++) x[i] = (x[i] - m) / sd; return x;
+}
+
+// ---------- CTC: free transcript, and how well each option fits the sound ----------
+function greedy(lp, T, V){
+  let s = '', prev = -1;
+  for(let t = 0; t < T; t++){ let bi = 0, bv = -Infinity; for(let v = 0; v < V; v++){ const x = lp[t * V + v]; if(x > bv){ bv = x; bi = v; } } if(bi !== prev && bi !== BLANK) s += inv[bi]; prev = bi; }
+  return s.replace(/\|/g, ' ');
+}
+const lse = (a, b) => a === -Infinity ? b : b === -Infinity ? a : Math.max(a, b) + Math.log1p(Math.exp(-Math.abs(a - b)));
+function ctcScore(lp, T, V, text){
+  const lab = [...text.replace(/ /g, '|')].map(c => vocab[c] ?? vocab['[UNK]']);
+  const ext = [BLANK]; for(const l of lab) ext.push(l, BLANK);
+  const S = ext.length; let a = new Float64Array(S).fill(-Infinity);
+  a[0] = lp[ext[0]]; if(S > 1) a[1] = lp[ext[1]];
+  for(let t = 1; t < T; t++){
+    const b = new Float64Array(S);
+    for(let s = 0; s < S; s++){
+      let v = a[s]; if(s > 0) v = lse(v, a[s - 1]);
+      if(s > 1 && ext[s] !== BLANK && ext[s] !== ext[s - 2]) v = lse(v, a[s - 2]);
+      b[s] = v + lp[t * V + ext[s]];
+    }
+    a = b;
+  }
+  return lse(a[S - 1], S > 1 ? a[S - 2] : -Infinity) / Math.max(1, lab.length);
+}
+// a bare consonant may come out as क, क् or कअ
+let MARGIN = +(new URLSearchParams(location.search).get('margin') || 4);
+const variants = t => CONS.includes(t) ? [t, t + '्', t + 'अ'] : [t];
+
+async function judge(samples, source){
+  if(!cur) return;
+  const x = prep(trim(samples));
+  $('#status').textContent = 'listening to it…';
+  const t0 = performance.now();
+  const out = await sess.run({audio: new ort.Tensor('float32', x, [1, x.length])});
+  const lpT = out.logp, [, T, V] = lpT.dims, lp = lpT.data, ms = performance.now() - t0;
+  const heard = greedy(lp, T, V).trim();
+  const useSame = $('#same').checked;
+  const rows = cur.opts.map(o => ({o, s: Math.max(...variants(o).map(v => ctcScore(lp, T, V, v)))})).sort((p, q) => q.s - p.s);
+  const key = o => useSame ? canon(o) : o;
+  const best = rows[0], wantRow = rows.find(r => r.o === cur.t);
+  // right if the best fit sounds the same as the word, and the word fits the sound nearly as well as what was freely heard
+  const heardS = heard ? ctcScore(lp, T, V, heard) : -Infinity;
+  const ok = key(best.o) === key(cur.t) && (wantRow.s >= heardS - MARGIN || wantRow.s > -1.5);
+  $('#verdict').textContent = ok ? '✅ Heard right' : '❌ Not heard as ' + cur.t;
+  $('#verdict').style.color = ok ? '#7cf0a8' : '#ff8a80';
+  $('#heard').textContent = `Heard (free transcript): “${heard || '—'}”  ·  ${(x.length / 16000).toFixed(1)} s of sound checked in ${(ms / 1000).toFixed(2)} s`;
+  const lo = Math.min(...rows.map(r => r.s), -6);
+  $('#table').innerHTML = rows.map((r, i) => `<tr class="${r.o === cur.t ? 'want' : ''} ${i === 0 ? 'top' : ''}"><td class="w">${r.o}</td><td style="width:60%"><div class="bar" style="width:${Math.max(2, 100 * (r.s - lo) / -lo)}%"></div></td><td>${r.s.toFixed(2)}</td></tr>`).join('');
+  $('#status').textContent = '';
+  log(`${source} · want ${cur.t} · best ${best.o} (${best.s.toFixed(2)}) · want ${wantRow.s.toFixed(2)} · heard “${heard}” (${heardS.toFixed(2)}) · ${ok ? 'OK' : 'NO'}`);
+}
+
+// ---------- microphone: tap to start; stops by itself after a pause, or tap again ----------
+let recState = null;
+$('#rec').onclick = async () => {
+  if(recState){ recState.stop(); return; }
+  let stream;
+  try{ stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true}}); }
+  catch(e){ $('#status').textContent = 'No microphone: ' + e.message; return; }
+  const ac = new AudioContext(), src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), chunks = [];
+  let heardVoice = false, quietFor = 0; const t0 = performance.now();
+  proc.onaudioprocess = e => {
+    const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
+    let m = 0; for(const v of d) m = Math.max(m, Math.abs(v));
+    if(m > 0.06) { heardVoice = true; quietFor = 0; } else if(heardVoice) quietFor += d.length / ac.sampleRate;
+    if((heardVoice && quietFor > 0.8) || performance.now() - t0 > 5000) recState && recState.stop();
+  };
+  src.connect(proc); proc.connect(ac.destination);
+  $('#rec').classList.add('on'); $('#rec').textContent = '⏹ Listening… (tap to stop)';
+  recState = {stop: async () => {
+    recState = null; proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
+    $('#rec').classList.remove('on'); $('#rec').textContent = '🎙️ Tap and say it';
+    const n = chunks.reduce((t, c) => t + c.length, 0), all = new Float32Array(n); let o = 0; for(const c of chunks){ all.set(c, o); o += c.length; }
+    const buf = ac.createBuffer(1, n, ac.sampleRate); buf.copyToChannel(all, 0); ac.close();
+    if(!heardVoice){ $('#status').textContent = 'Nothing heard: speak a little louder.'; return; }
+    judge(await to16k(buf), 'mic');
+  }};
+};
+// a Hemkala clip of the same text, to check the model without a microphone
+async function playClip(text, label){
+  const f = NEURAL && NEURAL[text];
+  if(!f){ $('#status').textContent = 'No Hemkala clip for ' + text; return; }
+  const ab = await (await fetch('audio/neural/female/' + f)).arrayBuffer();
+  const ac = new AudioContext(); const buf = await ac.decodeAudioData(ab); ac.close();
+  judge(await to16k(buf), label);
+}
+// a different word from the list (not one of the options shown), which should be judged wrong
+$('#hemWrong').onclick = () => { if(cur){ const pool = (cur.t.length > 2 ? WORDS : [...VOWELS, ...CONS, ...WORDS]).filter(w => !cur.opts.includes(w) && NEURAL[w]); playClip(pick(pool), 'Hemkala-wrong'); } };
+$('#hem').onclick = async () => {
+  if(!cur) return; const f = NEURAL && NEURAL[cur.t];
+  if(!f){ $('#status').textContent = 'No Hemkala clip for ' + cur.t; return; }
+  const ab = await (await fetch('audio/neural/female/' + f)).arrayBuffer();
+  const ac = new AudioContext(); const buf = await ac.decodeAudioData(ab); ac.close();
+  judge(await to16k(buf), 'Hemkala');
+};
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).pathname.includes('/models/')) return;   // the speech model keeps its own cache
   e.respondWith(
     fetch(e.request).then(r => {
       const copy = r.clone();
