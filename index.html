@@ -491,6 +491,7 @@
     <div class="panel">
       <div class="hint">Read the word aloud. Press the mic, say the word, and the page checks it.</div>
       <div class="lq-stage"><div class="lq-letter" id="rwWord" style="font-size:min(22vw,7rem);letter-spacing:.02em">आज</div></div>
+      <div class="en" id="rwMean" style="font-size:1.6rem;text-align:center"></div>
       <div><button class="btn" id="rwMic">🎤 Press and read the word</button></div>
       <div class="msg" id="rwState"></div>
       <div class="msg" id="rwMsg"></div>
@@ -2291,13 +2292,14 @@ function rwNewWord(){
   if(!rwBag.length) rwBag = rwPool().slice();
   rwCur = rwBag.pop(); rwLocked = false; rwTries = 0;
   const L = $('#rwWord'); L.textContent = rwCur.w; L.classList.remove('in', 'shake'); void L.offsetWidth; L.classList.add('in');
+  $('#rwMean').textContent = `${rwCur.em || ''} ${rwCur.en}`;
   $('#rwMsg').textContent = ''; $('#rwMsg').className = 'msg'; $('#rwState').textContent = '';
 }
 function rwCheck(heard, alts, verdict){
   if(rwLocked || !rwCur) return;
   if(verdict ?? rwMatches(heard, alts)){
     rwLocked = true;
-    $('#rwMsg').className = 'msg good'; $('#rwMsg').textContent = `शाबास! ✅ Correct: ${rwCur.w}`;
+    $('#rwMsg').className = 'msg good'; $('#rwMsg').textContent = `शाबास! ✅ ${rwCur.w} = ${rwCur.en}`;
     addStar(); say('शाबास'); setTimeout(rwNewWord, 2200);
   } else {
     const L = $('#rwWord'); L.classList.remove('in', 'shake'); void L.offsetWidth; L.classList.add('shake'); statWrong();
