@@ -491,7 +491,7 @@
     <div class="panel">
       <div class="hint">Read the word aloud. Press the mic, say the word, and the page checks it.</div>
       <div class="lq-stage" style="display:flex;align-items:center;justify-content:center;gap:.3em;flex-wrap:nowrap"><div class="lq-letter" id="rwWord" style="font-size:min(17vw,5.5rem);letter-spacing:.02em">आज</div><div id="rwPic" style="font-size:min(15vw,4.5rem);line-height:1"></div></div>
-      <div class="en" id="rwMean" style="font-size:1.6rem;text-align:center"></div>
+      <div class="en" id="rwMean" role="button" tabindex="0" style="font-size:1.6rem;text-align:center;cursor:pointer"></div>
       <div><button class="btn" id="rwMic">🎤 Press and read the word</button></div>
       <div class="msg" id="rwState"></div>
       <div class="msg" id="rwMsg"></div>
@@ -2295,7 +2295,7 @@ function rwNewWord(){
   const L = $('#rwWord'); L.textContent = rwCur.w; L.classList.remove('in', 'shake'); void L.offsetWidth; L.classList.add('in');
   const pic = !RW_NOT.has(rwCur.en) && rwCur.em;            // a picture only for things you can see (animals, food, objects...), not for actions, feelings, times
   $('#rwPic').textContent = pic ? rwCur.em : '';
-  $('#rwMean').textContent = rwCur.en;
+  $('#rwMean').textContent = '🔈 ' + rwCur.en;
   $('#rwMsg').textContent = ''; $('#rwMsg').className = 'msg'; $('#rwState').textContent = '';
 }
 function rwCheck(heard, alts, verdict){
@@ -2334,6 +2334,15 @@ function rwStart(){
 })();
 setLvl($('#rwLevel'), rwEasy);
 $('#rwLevel').addEventListener('click', () => { rwEasy = !rwEasy; store.set('ne-rw-easy', rwEasy); setLvl($('#rwLevel'), rwEasy); rwBag = []; rwNewWord(); });
+// tap the picture or the English meaning to hear it in English
+function rwSayEn(){
+  if(!rwCur || !('speechSynthesis' in window)) return;
+  stopAllSound();
+  const u = new SpeechSynthesisUtterance(rwCur.en); u.lang = 'en-US'; u.rate = 0.8;
+  const v = speechSynthesis.getVoices().find(x => /^en[-_]/i.test(x.lang)); if(v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+['#rwMean', '#rwPic'].forEach(q => { $(q).style.cursor = 'pointer'; $(q).addEventListener('click', rwSayEn); });
 $('#rwMic').addEventListener('click', rwStart);
 
 // ---------- on-device listener (beta): a Nepali speech model that runs in the page, nothing is uploaded ----------
