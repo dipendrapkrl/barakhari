@@ -385,6 +385,7 @@
   <button data-tab="ladder">🪜 शब्द सिँढी · Word Ladder</button>
   <button data-tab="quiz">खेल · Quiz</button>
   <button data-tab="split">🦖 अक्षर छुट्याऊ · Split the Letter</button>
+  <button data-tab="brk">🧱 अक्षर इँटा · Letter Bricks</button>
   <button data-tab="maze">🧭 भुलभुलैया · Vowel Maze</button>
   <div class="menu-h">Numbers · संख्या</div>
   <button data-tab="nums">संख्या · Numbers</button>
@@ -580,6 +581,15 @@
       <div class="opts" id="qOpts"></div>
       <div class="msg" id="qMsg"></div>
       <div class="hint" id="qScore"></div>
+    </div>
+  </section>
+  <section id="brk">
+    <div class="panel">
+      <div class="hint">Slide your finger to move the bar. Tap to throw the ball. Each brick it hits says its sound!</div>
+      <div id="bkBar" style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:1.1rem"><span id="bkLives"></span><span id="bkSaid" style="font-size:2rem;font-weight:700;min-width:3em;text-align:center"></span><span id="bkLeft"></span></div>
+      <div id="bkWrap" style="display:flex;justify-content:center"><canvas id="bkCanvas" style="touch-action:none;max-width:100%;border-radius:14px"></canvas></div>
+      <div class="msg" id="bkMsg"></div>
+      <div><button class="btn alt soundBtn"></button> <button class="btn" id="bkRestart">↻ New game</button> <button class="btn alt lvlBtn" id="bkLevel"></button></div>
     </div>
   </section>
   <section id="maze">
@@ -1617,7 +1627,7 @@ const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Mat
 // three players: stars, best scores, saved sentences and the Easy/Hard choices are kept separately for each.
 // Player 1 keeps the plain keys (so anything saved before players existed stays with player 1); players 2 and 3 use key@p2 / key@p3.
 const PROFILE_DEFAULTS = [{id: 'p1', name: 'Player 1', icon: '🦖'}, {id: 'p2', name: 'Player 2', icon: '🦄'}, {id: 'p3', name: 'Player 3', icon: '🚀'}];
-const PER_PROFILE = new Set(['ne-stats', 'ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner', 'ne-rw-easy']);
+const PER_PROFILE = new Set(['ne-stats', 'ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner', 'ne-rw-easy', 'ne-bk-easy', 'ne-bk-best']);
 let PROFILES = PROFILE_DEFAULTS, PID = 'p1';
 try{
   const saved = JSON.parse(localStorage.getItem('ne-profiles') || 'null');
@@ -2477,6 +2487,145 @@ async function rwDeviceListen(){
 $('#rwNext').addEventListener('click', rwNewWord);
 $('#rwHear').addEventListener('click', () => { if(rwCur) sayWhole(rwCur.w, rwCur.s, 150); });
 document.querySelector('[data-tab="readw"]').addEventListener('click', () => { if(!rwCur) rwNewWord(); });
+
+// ---------- Letter Bricks: a ball bounces inside a round wall of letter bricks and says the sound of each brick it breaks ----------
+const BK = {on:false, raf:0, easy:store.get('ne-bk-easy', true), lives:3, level:1, broken:0, best:store.get('ne-bk-best', 0), bricks:[], fx:[], ball:null, pad:null, state:'ready', lastSay:0, W:0, H:0, s:0, dpr:1};
+function bkPool(){ return BK.easy ? [...CONS.map(c => c.ch).filter(Boolean), ...VOWELS.map(v => v.ch)] : qPool(true).map(x => x.f); }
+function bkLayout(){
+  const wrap = $('#bkWrap'), cv = $('#bkCanvas');
+  const cw = Math.max(240, wrap.clientWidth || 360), availH = Math.max(320, innerHeight - 230);
+  const s = Math.floor(Math.min(cw, availH / 1.2, 620));
+  BK.s = s; BK.W = s; BK.H = Math.round(s * 1.2); BK.dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = BK.W * BK.dpr; cv.height = BK.H * BK.dpr; cv.style.width = BK.W + 'px'; cv.style.height = BK.H + 'px';
+  BK.R = 0.47 * s; BK.cx = s / 2; BK.cy = 0.5 * s; BK.hole = 0.075 * s;
+  BK.pad = BK.pad || {x:s / 2}; BK.pad.w = 0.26 * s; BK.pad.h = 0.03 * s; BK.pad.y = 1.12 * s; BK.pad.x = Math.min(Math.max(BK.pad.x, BK.pad.w / 2), s - BK.pad.w / 2);
+}
+function bkBuild(){
+  const s = BK.s, R = BK.R, cx = BK.cx, cy = BK.cy, pool = bkPool();
+  const bw = s * (BK.easy ? 0.088 : 0.078), bh = bw * 0.72, top = cy - R + 0.05 * s, bot = cy + 0.3 * R, lim = R - 0.025 * s;
+  BK.bricks = []; BK.bw = bw; BK.bh = bh;
+  for(let y = top; y + bh <= bot; y += bh){
+    const n = Math.floor((2 * R) / bw);
+    for(let i = 0; i < n; i++){
+      const x = cx - R + (2 * R - n * bw) / 2 + i * bw;
+      const corners = [[x, y], [x + bw, y], [x, y + bh], [x + bw, y + bh]];
+      if(corners.every(([px, py]) => Math.hypot(px - cx, py - cy) < lim)) BK.bricks.push({x, y, w:bw, h:bh, t:pool[Math.floor(Math.random() * pool.length)], hue:12 + 20 * (y - top) / (bot - top), alive:true});
+    }
+  }
+  BK.total = BK.bricks.length;
+}
+function bkSpeed(){ return BK.s * 0.95 * Math.min(1.5, 1 + 0.06 * (BK.level - 1)); }
+function bkServe(){ BK.state = 'ready'; BK.ball = {x:BK.pad.x, y:BK.pad.y - BK.pad.h / 2 - 0.02 * BK.s, vx:0, vy:0, r:0.018 * BK.s}; $('#bkMsg').textContent = 'Tap to throw the ball'; }
+function bkAim(fromX, fromY, off){        // aim at the gap in the wall; where the ball meets the bar bends it a little
+  const a = Math.atan2(BK.cx - fromX, fromY - (BK.cy + BK.R)) + off * 0.35, sp = bkSpeed();
+  return [Math.sin(a) * sp, -Math.cos(a) * sp];
+}
+function bkHud(){
+  $('#bkLives').textContent = '❤️'.repeat(Math.max(0, BK.lives)) + '🖤'.repeat(Math.max(0, 3 - BK.lives));
+  $('#bkLeft').textContent = `🧱 ${BK.bricks.filter(b => b.alive).length} · ⭐ ${BK.broken} · 🏅 ${BK.best}`;
+}
+function bkNewGame(){ BK.lives = 3; BK.level = 1; BK.broken = 0; bkBuild(); bkServe(); BK.fx = []; $('#bkSaid').textContent = ''; bkHud(); }
+function bkSayBrick(t){
+  $('#bkSaid').textContent = t;
+  const n = Date.now(); if(n - BK.lastSay < 90) return; BK.lastSay = n; say(t);
+}
+function bkStep(dt){
+  const b = BK.ball, P = BK.pad;
+  if(BK.state === 'ready'){ b.x = P.x; b.y = P.y - P.h / 2 - b.r - 2; return; }
+  const sub = 4, h = dt / sub;
+  for(let k = 0; k < sub; k++){
+    b.x += b.vx * h; b.y += b.vy * h;
+    if(b.x < b.r){ b.x = b.r; b.vx = Math.abs(b.vx); } else if(b.x > BK.W - b.r){ b.x = BK.W - b.r; b.vx = -Math.abs(b.vx); }
+    if(b.y < b.r){ b.y = b.r; b.vy = Math.abs(b.vy); }
+    // the round wall (bounces from inside and from outside; open at the bottom gap)
+    const dx = b.x - BK.cx, dy = b.y - BK.cy, d = Math.hypot(dx, dy) || 1, inGap = Math.abs(dx) < BK.hole && dy > 0;
+    if(!inGap && Math.abs(d - BK.R) < b.r + 3){
+      const out = d > BK.R, nx = (out ? 1 : -1) * dx / d, ny = (out ? 1 : -1) * dy / d, dot = b.vx * nx + b.vy * ny;
+      if(dot < 0){ b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; }
+      const rr = BK.R + (out ? 1 : -1) * (b.r + 3); b.x = BK.cx + dx / d * rr; b.y = BK.cy + dy / d * rr;
+    }
+    // bricks
+    for(const q of BK.bricks){
+      if(!q.alive) continue;
+      const px = Math.max(q.x, Math.min(b.x, q.x + q.w)), py = Math.max(q.y, Math.min(b.y, q.y + q.h)), ddx = b.x - px, ddy = b.y - py;
+      if(ddx * ddx + ddy * ddy < b.r * b.r){
+        q.alive = false; BK.broken++; BK.fx.push({q, t:0});
+        if(Math.abs(ddx) > Math.abs(ddy)) b.vx = (ddx > 0 ? 1 : -1) * Math.abs(b.vx); else b.vy = (ddy > 0 ? 1 : -1) * Math.abs(b.vy);
+        if(ddx === 0 && ddy === 0) b.vy = -b.vy;
+        bkSayBrick(q.t);
+        if(BK.broken % 8 === 0) addStar();
+        if(BK.broken > BK.best){ BK.best = BK.broken; store.set('ne-bk-best', BK.best); }
+        bkHud(); break;
+      }
+    }
+    // the bar
+    if(b.vy > 0 && b.y + b.r >= P.y - P.h / 2 && b.y - b.r <= P.y + P.h / 2 && Math.abs(b.x - P.x) <= P.w / 2 + b.r){
+      const off = Math.max(-1, Math.min(1, (b.x - P.x) / (P.w / 2)));
+      [b.vx, b.vy] = bkAim(b.x, b.y, off); b.y = P.y - P.h / 2 - b.r - 1;
+    }
+  }
+  // keep a steady speed and never fly flat
+  let sp = Math.hypot(b.vx, b.vy) || 1; const want = bkSpeed(); b.vx *= want / sp; b.vy *= want / sp;
+  if(Math.abs(b.vy) < want * 0.22 && Math.hypot(b.x - BK.cx, b.y - BK.cy) < BK.R){ b.vy = (b.vy < 0 ? -1 : 1) * want * 0.22; }
+  if(b.y > P.y + 0.07 * BK.s){        // dropped
+    BK.lives--; statWrong(); bkHud();
+    if(BK.lives <= 0){ BK.state = 'over'; $('#bkMsg').textContent = `Game over · ${BK.broken} bricks. Tap New game to play again.`; }
+    else bkServe();
+  }
+  if(BK.state === 'play' && BK.bricks.every(q => !q.alive)){
+    BK.level++; addStar(); say('शाबास'); bkBuild(); bkServe(); $('#bkMsg').textContent = `शाबास! Level ${BK.level} · tap to throw`; bkHud();
+  }
+}
+function bkDraw(){
+  const cv = $('#bkCanvas'), c = cv.getContext('2d'), s = BK.s, cs = getComputedStyle(document.documentElement);
+  c.setTransform(BK.dpr, 0, 0, BK.dpr, 0, 0); c.clearRect(0, 0, BK.W, BK.H);
+  const ink = cs.getPropertyValue('--muted').trim() || '#99a';
+  // wall
+  const ha = Math.asin(BK.hole / BK.R);
+  c.lineWidth = 5; c.strokeStyle = ink; c.lineCap = 'round'; c.beginPath(); c.arc(BK.cx, BK.cy, BK.R, Math.PI / 2 + ha, Math.PI / 2 - ha + Math.PI * 2); c.stroke();
+  c.strokeStyle = '#f4c95d'; c.lineWidth = 4;
+  [-1, 1].forEach(sg => { c.beginPath(); c.moveTo(BK.cx + sg * BK.hole, BK.cy + BK.R - 4); c.lineTo(BK.cx + sg * BK.hole, BK.cy + BK.R + 0.035 * s); c.stroke(); });
+  // bricks with their letters
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${Math.round(BK.bh * 0.7)}px system-ui, "Noto Sans Devanagari", sans-serif`;
+  for(const q of BK.bricks){ if(!q.alive) continue;
+    c.fillStyle = `hsl(${q.hue}, 85%, 70%)`; c.beginPath(); c.roundRect(q.x + 1, q.y + 1, q.w - 2, q.h - 2, 4); c.fill();
+    c.fillStyle = '#2a1030'; c.fillText(q.t, q.x + q.w / 2, q.y + q.h / 2 + 1); }
+  // popping bricks
+  for(const f of BK.fx){ const q = f.q, a = 1 - f.t / 0.35; if(a <= 0) continue;
+    c.globalAlpha = a; c.fillStyle = '#fff'; const g = f.t * 28; c.fillRect(q.x - g, q.y - g, q.w + 2 * g, q.h + 2 * g); c.globalAlpha = 1; }
+  // bar and ball
+  c.fillStyle = '#ffa766'; c.beginPath(); c.roundRect(BK.pad.x - BK.pad.w / 2, BK.pad.y - BK.pad.h / 2, BK.pad.w, BK.pad.h, BK.pad.h / 2); c.fill();
+  const b = BK.ball; if(b){ c.fillStyle = '#fff'; c.shadowColor = '#fff'; c.shadowBlur = 8; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill(); c.shadowBlur = 0; }
+}
+let bkLast = 0;
+function bkLoop(ts){
+  BK.raf = 0; if(!$('#brk').classList.contains('show')){ BK.on = false; return; }
+  const dt = Math.min(0.033, (ts - bkLast) / 1000 || 0.016); bkLast = ts;
+  if(!document.hidden && BK.state !== 'over') bkStep(dt);
+  BK.fx.forEach(f => f.t += dt); BK.fx = BK.fx.filter(f => f.t < 0.35);
+  bkDraw(); BK.raf = requestAnimationFrame(bkLoop);
+}
+function bkOpen(){
+  setTimeout(() => {
+    bkLayout(); if(!BK.bricks.length) bkNewGame(); else { if(BK.state === 'play') bkServe(); }
+    bkHud(); if(!BK.raf){ BK.on = true; bkLast = performance.now(); BK.raf = requestAnimationFrame(bkLoop); }
+  }, 60);
+}
+(function(){
+  const cv = $('#bkCanvas'); let down = null;
+  const px = e => { const r = cv.getBoundingClientRect(); return (e.clientX - r.left) * (BK.W / r.width); };
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); down = {x:e.clientX, moved:false}; BK.pad.x = Math.min(Math.max(px(e), BK.pad.w / 2), BK.W - BK.pad.w / 2); });
+  cv.addEventListener('pointermove', e => { if(e.pointerType === 'mouse' || down){ if(down && Math.abs(e.clientX - down.x) > 12) down.moved = true; BK.pad.x = Math.min(Math.max(px(e), BK.pad.w / 2), BK.W - BK.pad.w / 2); } });
+  cv.addEventListener('pointerup', () => {
+    if(down && !down.moved && BK.state === 'ready'){ const b = BK.ball; [b.vx, b.vy] = bkAim(b.x, b.y, 0); BK.state = 'play'; $('#bkMsg').textContent = ''; }
+    down = null;
+  });
+  setLvl($('#bkLevel'), BK.easy);
+  $('#bkLevel').addEventListener('click', () => { BK.easy = !BK.easy; store.set('ne-bk-easy', BK.easy); setLvl($('#bkLevel'), BK.easy); bkNewGame(); });
+  $('#bkRestart').addEventListener('click', bkNewGame);
+  document.querySelector('[data-tab="brk"]').addEventListener('click', bkOpen);
+  addEventListener('resize', () => { if($('#brk').classList.contains('show')){ const old = BK.s; bkLayout(); if(BK.s !== old){ bkBuild(); bkServe(); bkHud(); } } });
+})();
 
 // ---------- voice choice: Nepali only ----------
 function pickVoice(voices){
