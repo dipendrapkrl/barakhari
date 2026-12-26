@@ -490,13 +490,13 @@
   </section>
   <section id="readw">
     <div class="panel">
-      <div class="hint">Read the word aloud. Press the mic, say the word, and the page checks it.</div>
+      <div class="hint">Hold the mic button while you read the word aloud, then let go. The page checks it. Swipe left or right for the next or the last word.</div>
       <div class="lq-stage" style="display:flex;align-items:center;justify-content:center;gap:.3em;flex-wrap:nowrap"><div class="lq-letter" id="rwWord" style="font-size:min(17vw,5.5rem);letter-spacing:.02em">आज</div><div id="rwPic" style="font-size:min(15vw,4.5rem);line-height:1"></div></div>
-      <div class="en" id="rwMean" role="button" tabindex="0" style="font-size:1.6rem;text-align:center;cursor:pointer"></div>
-      <div><button class="btn" id="rwMic">🎤 Press and read the word</button></div>
+      <div class="en" id="rwMean" role="button" tabindex="0" style="font-size:1.6rem;text-align:center;cursor:pointer;margin:12px 0 28px"></div>
+      <div style="text-align:center"><button class="btn" id="rwMic" style="min-width:min(80%,18rem);padding:20px 18px;font-size:1.2rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">🎤 Hold to talk</button></div>
       <div class="msg" id="rwState"></div>
       <div class="msg" id="rwMsg"></div>
-      <div><button class="btn alt" id="rwHear">🔊 Hear word</button> <button class="btn alt soundBtn"></button> <button class="btn" id="rwNext">Next →</button> <button class="btn alt lvlBtn" id="rwLevel"></button> <button class="btn alt" id="rwEngine"></button></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:14px"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="rwHear">🔊 Hear word</button> <button class="btn alt soundBtn"></button> <button class="btn alt lvlBtn" id="rwLevel"></button> <button class="btn alt" id="rwEngine"></button></div><button class="btn" id="rwNext" style="margin-left:auto">Next →</button></div>
     </div>
   </section>
   <section id="qletters">
@@ -2212,14 +2212,22 @@ function spSetup(d){
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR) return null;
   const cb = {final: () => {}, partial: () => {}, state: () => {}, error: () => {}};
-  const langs = ['hi-IN', 'ne-NP']; let li = 0, rec = null, retried = false;   // Hindi first: it returns Devanagari reliably; ne-NP often answers in English words
+  const langs = ['hi-IN', 'ne-NP']; let li = 0, rec = null, retried = false, hold = false, segs = [], lastAlts = null;   // Hindi first: it returns Devanagari reliably; ne-NP often answers in English words
   const begin = () => {
-    let got = false, failed = false; rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 8; rec.continuous = false;
+    let got = false, failed = false; rec = new SR(); rec.lang = langs[li]; rec.interimResults = true; rec.maxAlternatives = 8; rec.continuous = hold;      // push-to-talk keeps listening until the button is released
     const t0 = Date.now(), trail = []; const mark = n => trail.push(n + ' ' + ((Date.now() - t0) / 1000).toFixed(1));
     ['audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend', 'nomatch'].forEach(n => { rec['on' + n] = () => mark(n); });
     rec.onstart = () => { mark('start ' + langs[li]); cb.state({state: 'listening'}); };
     rec.onend = () => {
       mark('end'); cb.state({state: 'idle'});
+      if(hold){          // push-to-talk: judge everything heard while the button was held, once, when it ends
+        if(failed) return;
+        const heard = segs.length ? segs : (lastAlts ? [lastAlts] : []); segs = []; lastAlts = null;
+        if(!heard.length){ cb.error('no-result ' + trail.join(' · ')); return; }
+        const text = heard.map(a => a[0] || '').join(' ').trim();
+        cb.final({text, alts: heard.length === 1 ? heard[0] : [text, ...heard.flat()]});
+        return;
+      }
       if(!got && !failed){
         if(li < langs.length - 1 && !retried){ retried = true; li++; try{ begin(); }catch(_){ cb.error('no-result'); } return; }   // nothing heard: try the other language once
         cb.error('no-result ' + trail.join(' · '));
@@ -2233,6 +2241,7 @@ function makeWebSpeech(){
       got = true;
       for(let i = e.resultIndex; i < e.results.length; i++){
         const r = e.results[i], alts = [...r].map(a => a.transcript);
+        if(hold){ if(r.isFinal){ segs.push(alts); lastAlts = null; } else lastAlts = alts; cb.partial({text: alts[0] || '', alts}); continue; }
         (r.isFinal ? cb.final : cb.partial)({text: alts[0] || '', alts});
       }
     };
@@ -2240,7 +2249,8 @@ function makeWebSpeech(){
   };
   return {
     onFinal: f => { cb.final = f; }, onPartial: f => { cb.partial = f; }, onState: f => { cb.state = f; }, onError: f => { cb.error = f; },
-    start: () => new Promise((res, rej) => { try{ stopAllSound(); li = 0; retried = false; begin(); res(); }catch(e){ rej(e); } }),
+    start: (o) => new Promise((res, rej) => { try{ stopAllSound(); li = 0; retried = false; hold = !!(o && o.hold); segs = []; lastAlts = null; begin(); res(); }catch(e){ rej(e); } }),
+    stop: () => { try{ rec && rec.stop(); }catch(_){} },
   };
 }
 (window.claude && window.claude.use ? window.claude.use('dictation').catch(() => null) : Promise.resolve(null))
@@ -2298,10 +2308,16 @@ function rwHeardOk(text){
 }
 const rwMatches = (heard, alts) => [heard, ...(alts || [])].some(rwHeardOk);
 const RW_NOT = new Set(["Asar month", "Ashoj month", "Baisakh month", "Bhadra month", "Chaitra month", "Dashain", "Falgun month", "Gita", "God", "Holi", "Jeth month", "Magh month", "Monday", "Poush month", "Saturday", "Sawan month", "Sunday", "Thursday", "Tihar", "Tuesday", "Veda", "Wednesday", "aarti", "account book", "add", "again", "all", "also", "always", "and then", "anger", "any", "army", "art", "as much", "ask", "ate", "aunt", "baby", "back", "bad", "barber", "bark", "became", "before", "beggar", "behind", "bet", "big", "bitter", "black", "blacksmith", "blue", "body", "border", "boundary", "boy", "branch", "brave", "break", "breath", "bride", "brother", "brown", "bunch", "bury", "butcher", "call", "came", "chain", "chance", "change", "chant", "charity", "chat", "checkpoint", "cheek", "clan", "clap", "clash", "climb", "cold", "cold dew", "colour", "cook", "copy", "correct", "cough", "count", "country", "couple", "courage", "crack", "creature", "crowd", "custom", "cut", "dad", "dance", "daughter", "daura", "day", "debt", "decorate", "deep", "defeat", "die", "dig", "dirt", "dirty", "disciple", "disease", "do", "down", "dream", "drink", "drizzle", "drought", "dry", "earlier", "earth", "easy", "edge", "eight", "eldest", "email", "empty", "energy", "escape", "evening", "fair", "falls", "false", "family", "far", "farewell", "farmer", "farming", "fast", "fat", "father", "fear", "feast", "festival", "few", "fight", "fill", "five", "flood", "floor", "fly", "fog", "footstep", "forehead", "form", "four", "fraud", "fresh", "friend", "front", "full", "fun", "gait", "gale", "game", "gardener", "gathering", "gave", "get up", "ghazal", "girl", "glow", "god", "goldsmith", "good", "goral", "got", "government", "grandfather", "grandmother", "grandson", "green", "groom", "group", "guest", "habit", "hail", "half", "happiness", "hard", "he or she", "heavy", "help", "herder", "here", "hit", "hollow", "honour", "hope", "hot", "how many", "human", "hundred", "hundred thousand", "hunger", "injury", "instrument", "join", "joy", "jump", "keeper", "king", "knock", "know", "labourer", "landslide", "language", "later", "laugh", "law", "leader", "lean", "learn", "leave", "left", "less", "lesson", "let us eat", "let us go", "lie", "life", "light", "liquid", "little girl", "long", "look", "lose", "loss", "love", "low", "man", "many", "maths", "meal", "measure", "meet", "meeting", "method", "middle", "mind", "miss", "mistake", "monk", "month", "more", "morning", "mother", "mother-in-law", "movement", "my", "name", "near", "new", "night", "noon", "now", "old", "old man", "old woman", "older brother", "older sister", "one", "oneself", "open", "opens", "others", "outside", "owner", "pain", "pair", "paternal aunt", "people", "pink", "place", "plain", "plant", "play", "player", "poem", "poet", "poison", "police", "porter", "power", "price", "priest", "profit", "promise", "proposal", "pull", "punishment", "purple", "put on", "quality", "queen", "queue", "quiet", "rate", "raw", "read", "reason", "red", "rest", "rhythm", "right", "ripe", "ripen", "risk", "riverbank", "robbery", "round", "rubbish", "rule", "run", "run away", "sage", "salary", "salty", "say", "search", "season", "see", "servant", "service", "seven", "shadow", "sharp", "shield", "shine", "short", "shyness", "sign", "simple", "sin", "sing", "singer", "sir", "sister-in-law", "sit", "skill", "skin", "sleep", "slow", "small", "smile", "society", "soft", "soldier", "solution", "some", "son", "son, dear boy", "song", "soon", "sorrow", "sour", "speak", "speech", "spicy", "spit", "square", "stale", "stamina", "stay", "stop", "story", "straight", "strength", "strike", "strong", "study", "stumble", "style", "subtract", "sunshine", "surname", "sweat", "sweep", "swim", "swimming", "tableau", "tale", "tasty", "tax", "teacher", "team", "tear", "tell", "ten", "test", "that much", "theft", "then", "there is not", "thief", "thin", "thirty", "this much", "thought", "three", "time", "tiredness", "to be", "to cry", "to eat", "to give", "to go", "to take", "to touch", "to wash", "today", "tomorrow", "took", "town", "true", "tune", "turn", "twenty", "two", "uncle", "understand", "up", "upright", "vote", "walk", "wander", "was", "washerman", "water the plants", "we", "wealth", "wedding", "weekday", "weigh", "went", "when", "where", "white", "why", "wide", "win", "winter", "wipe", "woman", "womb", "work", "worship", "wound", "write", "writer", "year", "yellow", "yesterday", "you", "you, sir", "young", "younger sister"]);   // meanings that are not objects: no picture
+let rwHist = [], rwPos = -1;
+function rwPrev(){ if(rwPos > 0){ rwPos--; rwShow(rwHist[rwPos]); } }
 function rwNewWord(){
+  if(rwPos < rwHist.length - 1){ rwPos++; rwShow(rwHist[rwPos]); return; }       // after going back, "next" walks forward through the same words first
   if(!rwBag.length) rwBag = shuffle(rwPool().slice()).filter(w => w !== rwCur);
   if(!rwBag.length) rwBag = rwPool().slice();
-  rwCur = rwBag.pop(); rwLocked = false; rwTries = 0;
+  const w = rwBag.pop(); rwHist.push(w); if(rwHist.length > 60) rwHist.shift(); rwPos = rwHist.length - 1; rwShow(w);
+}
+function rwShow(w){
+  rwCur = w; rwLocked = false; rwTries = 0;
   const L = $('#rwWord'); L.textContent = rwCur.w; L.classList.remove('in', 'shake'); void L.offsetWidth; L.classList.add('in');
   const pic = !RW_NOT.has(rwCur.en) && rwCur.em;            // a picture only for things you can see (animals, food, objects...), not for actions, feelings, times
   $('#rwPic').textContent = pic ? rwCur.em : '';
@@ -2322,28 +2338,38 @@ function rwCheck(heard, alts, verdict){
     $('#rwMsg').textContent = (h ? `Not quite ❌ I heard "${h}". Try again.` : 'Not quite ❌ Try again.') + (rwTries >= 2 ? ' Press 🔊 to hear the word.' : '');
   }
 }
+// push to talk, like a walkie-talkie: it listens only while the button is held and judges the read when it is let go
+let rwHold = false;
+function rwMicIdle(){ $('#rwMic').textContent = '🎤 Hold to talk'; $('#rwMic').style.background = ''; }
 function rwStart(){
+  if(rwHold || rwLocked || !rwCur) return;
+  rwHold = true; $('#rwMic').textContent = '🎙️ Listening… let go when done'; $('#rwMic').style.background = '#e8505b';
+  try{ navigator.vibrate && navigator.vibrate(15); }catch(_){}
   if(rwEngine === 'device') return rwDeviceListen();
-  if(!rwDict || rwListening) return;
+  if(!rwDict || rwListening){ rwHold = false; rwMicIdle(); return; }
   rwListening = true; $('#rwMsg').textContent = '';
-  rwDict.start().catch(() => { rwListening = false; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'The microphone is not allowed here.'; });
+  rwDict.start({hold:true}).catch(() => { rwHold = false; rwListening = false; rwMicIdle(); $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'The microphone is not allowed here.'; });
+}
+function rwRelease(){
+  if(!rwHold) return; rwHold = false; rwMicIdle(); $('#rwState').textContent = '⏳ Checking…';
+  if(rwEngine === 'device'){ if(asrStopNow) asrStopNow(); } else { try{ rwDict && rwDict.stop(); }catch(_){} }
 }
 (function(){
   rwDict = makeWebSpeech();
   if(!rwDict) return;   // no speech recognition in this browser (or in the Android app): only the on-device listener can be used
   rwDict.onFinal(({text, alts}) => { rwListening = false; rwCheck(text, alts); });
-  rwDict.onPartial(({text, alts}) => { if(rwListening && rwMatches(text, alts)) rwCheck(text, alts); });   // accept as soon as the live guess is right
+  rwDict.onPartial(({text, alts}) => { if(rwListening && rwMatches(text, alts)){ rwCheck(text, alts); rwHold = false; rwMicIdle(); try{ rwDict.stop(); }catch(_){} } });   // accept as soon as the live guess is right
   rwDict.onError(code => {
     rwListening = false; $('#rwState').textContent = '';
     $('#rwMsg').className = 'msg bad';
     $('#rwMsg').textContent = (code === 'not-allowed' || code === 'service-not-allowed') ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.'
       : code === 'audio-capture' ? 'No microphone was found.' : code === 'network' ? 'The speech service needs the internet.'
-      : 'I did not hear anything. Press the mic and read the word.';
+      : 'I did not hear anything. Hold the mic button, read the word, then let go.';
   });
   rwDict.onState(({state}) => { if(state === 'listening') $('#rwState').textContent = '🎙️ Listening… read the word'; else { rwListening = false; $('#rwState').textContent = ''; } });
 })();
 setLvl($('#rwLevel'), rwEasy);
-$('#rwLevel').addEventListener('click', () => { rwEasy = !rwEasy; store.set('ne-rw-easy', rwEasy); setLvl($('#rwLevel'), rwEasy); rwBag = []; rwNewWord(); });
+$('#rwLevel').addEventListener('click', () => { rwEasy = !rwEasy; store.set('ne-rw-easy', rwEasy); setLvl($('#rwLevel'), rwEasy); rwBag = []; rwHist = []; rwPos = -1; rwNewWord(); });
 // tap the picture or the English meaning to hear it in English
 function rwSayEn(){
   if(!rwCur || !('speechSynthesis' in window)) return;
@@ -2353,7 +2379,22 @@ function rwSayEn(){
   speechSynthesis.speak(u);
 }
 ['#rwMean', '#rwPic'].forEach(q => { $(q).style.cursor = 'pointer'; $(q).addEventListener('click', rwSayEn); });
-$('#rwMic').addEventListener('click', rwStart);
+(function(){
+  const m = $('#rwMic');
+  m.addEventListener('pointerdown', e => { e.preventDefault(); try{ m.setPointerCapture(e.pointerId); }catch(_){} rwStart(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => m.addEventListener(n, rwRelease));
+  m.addEventListener('contextmenu', e => e.preventDefault());
+  m.addEventListener('keydown', e => { if((e.key === ' ' || e.key === 'Enter') && !e.repeat){ e.preventDefault(); rwStart(); } });
+  m.addEventListener('keyup', e => { if(e.key === ' ' || e.key === 'Enter') rwRelease(); });
+  // swipe left = next word, swipe right = the word before
+  const area = $('#readw .panel'); let sw = null; area.style.touchAction = 'pan-y';
+  area.addEventListener('pointerdown', e => { sw = e.target.closest('button') ? null : {x:e.clientX, y:e.clientY, t:Date.now()}; });
+  area.addEventListener('pointerup', e => {
+    if(!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; const ok = Date.now() - sw.t < 800 && Math.abs(dx) > 60 && Math.abs(dy) < Math.abs(dx) * 0.6; sw = null;
+    if(ok){ if(dx < 0) rwNewWord(); else rwPrev(); }
+  });
+  area.addEventListener('pointercancel', () => { sw = null; });
+})();
 
 // ---------- on-device listener (beta): a Nepali speech model that runs in the page, nothing is uploaded ----------
 // BlackfireAI/nepali-asr-xlsr-300m (CC BY-NC-SA 4.0), made 8-bit ONNX by scripts/convert-asr.py and split into parts in models/asr/.
@@ -2413,12 +2454,12 @@ async function asrRecord(){
   const ac = new AudioContext(), src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), chunks = [];
   let voice = false, quiet = 0; const t0 = performance.now();
   await new Promise(done => {
-    asrStopNow = done;
+    asrStopNow = done; if(!rwHold) done();       // let go before the microphone was ready: stop at once
     proc.onaudioprocess = e => {
       const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d));
       let m = 0; for(const v of d) m = Math.max(m, Math.abs(v));
       if(m > 0.06){ voice = true; quiet = 0; } else if(voice) quiet += d.length / ac.sampleRate;
-      if((voice && quiet > 0.8) || performance.now() - t0 > 5000) done();
+      if((!rwHold && voice && quiet > 0.8) || performance.now() - t0 > (rwHold ? 15000 : 5000)) done();
     };
     src.connect(proc); proc.connect(ac.destination);
   });
@@ -2466,14 +2507,14 @@ async function asrJudge(samples, want, others){
   return {heard, ok: sameAs(best) && (wantS >= heardS - ASR.MARGIN || wantS > -1.5)};
 }
 async function rwDeviceListen(){
-  if(rwListening || rwLocked || !rwCur) return;
-  if(asrStopNow){ asrStopNow(); return; }
-  try{ await asrLoad(); }catch(e){ return; }
+  if(rwListening || rwLocked || !rwCur){ rwHold = false; rwMicIdle(); return; }
+  try{ await asrLoad(); }catch(e){ rwHold = false; rwMicIdle(); return; }
+  if(!rwHold){ $('#rwState').textContent = ''; return; }       // let go while the listener was still getting ready
   rwListening = true; $('#rwMsg').textContent = ''; $('#rwMsg').className = 'msg';
   try{
     $('#rwState').textContent = '🎙️ Listening… read the word';
     const samples = await asrRecord();
-    if(!samples){ $('#rwState').textContent = ''; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'I did not hear anything. Press the mic and read the word.'; return; }
+    if(!samples){ $('#rwState').textContent = ''; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'I did not hear anything. Hold the mic button, read the word, then let go.'; return; }
     $('#rwState').textContent = '👂 Checking…';
     const others = [...new Set(WORDS.map(w => w.w))].filter(w => w !== rwCur.w);
     const r = await asrJudge(samples, rwCur.w, others);
@@ -2482,7 +2523,7 @@ async function rwDeviceListen(){
   }catch(e){
     $('#rwState').textContent = ''; $('#rwMsg').className = 'msg bad';
     $('#rwMsg').textContent = e && e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.' : 'The listener could not hear the microphone.';
-  }finally{ rwListening = false; }
+  }finally{ rwListening = false; rwHold = false; rwMicIdle(); }
 }
 $('#rwNext').addEventListener('click', rwNewWord);
 $('#rwHear').addEventListener('click', () => { if(rwCur) sayWhole(rwCur.w, rwCur.s, 150); });
