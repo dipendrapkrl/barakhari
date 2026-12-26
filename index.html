@@ -585,7 +585,7 @@
   </section>
   <section id="brk">
     <div class="panel">
-      <div class="hint">Slide your finger to move the bar. Tap to throw the ball. Each brick it hits says its sound!</div>
+      <div class="hint">Slide your finger to move the bar. Tap to throw the vowel. When it hits a consonant brick, the two join and say the new sound!</div>
       <div id="bkBar" style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:1.1rem"><span id="bkLives"></span><span id="bkSaid" style="font-size:2rem;font-weight:700;min-width:3em;text-align:center"></span><span id="bkLeft"></span></div>
       <div id="bkWrap" style="display:flex;justify-content:center"><canvas id="bkCanvas" style="touch-action:none;max-width:100%;border-radius:14px"></canvas></div>
       <div class="msg" id="bkMsg"></div>
@@ -2489,8 +2489,14 @@ $('#rwHear').addEventListener('click', () => { if(rwCur) sayWhole(rwCur.w, rwCur
 document.querySelector('[data-tab="readw"]').addEventListener('click', () => { if(!rwCur) rwNewWord(); });
 
 // ---------- Letter Bricks: a ball bounces inside a round wall of letter bricks and says the sound of each brick it breaks ----------
-const BK = {on:false, raf:0, easy:store.get('ne-bk-easy', true), lives:3, level:1, broken:0, best:store.get('ne-bk-best', 0), bricks:[], fx:[], ball:null, pad:null, state:'ready', lastSay:0, W:0, H:0, s:0, dpr:1};
-function bkPool(){ return BK.easy ? [...CONS.map(c => c.ch).filter(Boolean), ...VOWELS.map(v => v.ch)] : qPool(true).map(x => x.f); }
+const BK = {v:null, on:false, raf:0, easy:store.get('ne-bk-easy', true), lives:3, level:1, broken:0, best:store.get('ne-bk-best', 0), bricks:[], fx:[], ball:null, pad:null, state:'ready', lastSay:0, W:0, H:0, s:0, dpr:1};
+const bkCons = () => CONS.map(c => c.ch).filter(c => c && (!BK.easy || !Q_CONJ.includes(c)));
+function bkPickVowel(){      // a new random vowel for the ball (Easy skips the harder signs ृ ं ः)
+  const ok = MATRAS.map((m, i) => i).filter(i => !BK.easy || !Q_ADV_SIGNS.includes(i));
+  let i; do { i = ok[Math.floor(Math.random() * ok.length)]; } while(ok.length > 1 && BK.v && i === BK.v.i);
+  BK.v = {i, ch:VOWELS[i].ch, m:MATRAS[i][0]};
+  setTimeout(() => { if(BK.on) say(BK.v.ch); }, 250);
+}
 function bkLayout(){
   const wrap = $('#bkWrap'), cv = $('#bkCanvas');
   const cw = Math.max(240, wrap.clientWidth || 360), availH = Math.max(320, innerHeight - 230);
@@ -2501,7 +2507,7 @@ function bkLayout(){
   BK.pad = BK.pad || {x:s / 2}; BK.pad.w = 0.26 * s; BK.pad.h = 0.03 * s; BK.pad.y = 1.12 * s; BK.pad.x = Math.min(Math.max(BK.pad.x, BK.pad.w / 2), s - BK.pad.w / 2);
 }
 function bkBuild(){
-  const s = BK.s, R = BK.R, cx = BK.cx, cy = BK.cy, pool = bkPool();
+  const s = BK.s, R = BK.R, cx = BK.cx, cy = BK.cy, pool = bkCons();
   const bw = s * (BK.easy ? 0.088 : 0.078), bh = bw * 0.72, top = cy - R + 0.05 * s, bot = cy + 0.3 * R, lim = R - 0.025 * s;
   BK.bricks = []; BK.bw = bw; BK.bh = bh;
   for(let y = top; y + bh <= bot; y += bh){
@@ -2515,7 +2521,7 @@ function bkBuild(){
   BK.total = BK.bricks.length;
 }
 function bkSpeed(){ return BK.s * 0.55 * Math.min(1.4, 1 + 0.05 * (BK.level - 1)); }
-function bkServe(){ BK.state = 'ready'; BK.ball = {x:BK.pad.x, y:BK.pad.y - BK.pad.h / 2 - 0.02 * BK.s, vx:0, vy:0, r:0.018 * BK.s}; $('#bkMsg').textContent = 'Tap to throw the ball'; }
+function bkServe(){ BK.state = 'ready'; if(!BK.v) bkPickVowel(); BK.ball = {x:BK.pad.x, y:BK.pad.y - BK.pad.h / 2 - 0.03 * BK.s, vx:0, vy:0, r:0.03 * BK.s}; $('#bkMsg').textContent = 'Tap to throw the ball'; }
 function bkAim(fromX, fromY, off){        // aim at the gap in the wall; where the ball meets the bar bends it a little
   const a = Math.atan2(BK.cx - fromX, fromY - (BK.cy + BK.R)) + off * 0.35, sp = bkSpeed();
   return [Math.sin(a) * sp, -Math.cos(a) * sp];
@@ -2524,10 +2530,12 @@ function bkHud(){
   $('#bkLives').textContent = '❤️'.repeat(Math.max(0, BK.lives)) + '🖤'.repeat(Math.max(0, 3 - BK.lives));
   $('#bkLeft').textContent = `🧱 ${BK.bricks.filter(b => b.alive).length} · ⭐ ${BK.broken} · 🏅 ${BK.best}`;
 }
-function bkNewGame(){ BK.lives = 3; BK.level = 1; BK.broken = 0; bkBuild(); bkServe(); BK.fx = []; $('#bkSaid').textContent = ''; bkHud(); }
+function bkNewGame(){ BK.lives = 3; BK.level = 1; BK.broken = 0; bkBuild(); bkPickVowel(); bkServe(); BK.fx = []; $('#bkSaid').textContent = ''; bkHud(); }
 function bkSayBrick(t){
-  $('#bkSaid').textContent = t;
-  const n = Date.now(); if(n - BK.lastSay < 90) return; BK.lastSay = n; say(t);
+  const f = t + BK.v.m;
+  $('#bkSaid').textContent = BK.v.m ? `${t} + ${BK.v.ch} = ${f}` : f;
+  const n = Date.now(); if(n - BK.lastSay >= 90){ BK.lastSay = n; say(f); }
+  return f;
 }
 function bkStep(dt){
   const b = BK.ball, P = BK.pad;
@@ -2549,10 +2557,9 @@ function bkStep(dt){
       if(!q.alive) continue;
       const px = Math.max(q.x, Math.min(b.x, q.x + q.w)), py = Math.max(q.y, Math.min(b.y, q.y + q.h)), ddx = b.x - px, ddy = b.y - py;
       if(ddx * ddx + ddy * ddy < b.r * b.r){
-        q.alive = false; BK.broken++; BK.fx.push({q, t:0});
+        q.alive = false; BK.broken++; const word = bkSayBrick(q.t); BK.fx.push({q, t:0, word, dx:(Math.random() - .5) * 0.5 * BK.s});
         if(Math.abs(ddx) > Math.abs(ddy)) b.vx = (ddx > 0 ? 1 : -1) * Math.abs(b.vx); else b.vy = (ddy > 0 ? 1 : -1) * Math.abs(b.vy);
         if(ddx === 0 && ddy === 0) b.vy = -b.vy;
-        bkSayBrick(q.t);
         if(BK.broken % 8 === 0) addStar();
         if(BK.broken > BK.best){ BK.best = BK.broken; store.set('ne-bk-best', BK.best); }
         bkHud(); break;
@@ -2568,12 +2575,12 @@ function bkStep(dt){
   let sp = Math.hypot(b.vx, b.vy) || 1; const want = bkSpeed(); b.vx *= want / sp; b.vy *= want / sp;
   if(Math.abs(b.vy) < want * 0.22 && Math.hypot(b.x - BK.cx, b.y - BK.cy) < BK.R){ b.vy = (b.vy < 0 ? -1 : 1) * want * 0.22; }
   if(b.y > P.y + 0.07 * BK.s){        // dropped
-    BK.lives--; statWrong(); bkHud();
+    BK.lives--; statWrong(); bkPickVowel(); bkHud();
     if(BK.lives <= 0){ BK.state = 'over'; $('#bkMsg').textContent = `Game over · ${BK.broken} bricks. Tap New game to play again.`; }
     else bkServe();
   }
   if(BK.state === 'play' && BK.bricks.every(q => !q.alive)){
-    BK.level++; addStar(); say('शाबास'); bkBuild(); bkServe(); $('#bkMsg').textContent = `शाबास! Level ${BK.level} · tap to throw`; bkHud();
+    BK.level++; addStar(); say('शाबास'); bkBuild(); bkServe(); bkPickVowel(); $('#bkMsg').textContent = `शाबास! Level ${BK.level} · tap to throw`; bkHud();
   }
 }
 function bkDraw(){
@@ -2590,19 +2597,23 @@ function bkDraw(){
   for(const q of BK.bricks){ if(!q.alive) continue;
     c.fillStyle = `hsl(${q.hue}, 85%, 70%)`; c.beginPath(); c.roundRect(q.x + 1, q.y + 1, q.w - 2, q.h - 2, 4); c.fill();
     c.fillStyle = '#2a1030'; c.fillText(q.t, q.x + q.w / 2, q.y + q.h / 2 + 1); }
-  // popping bricks
-  for(const f of BK.fx){ const q = f.q, a = 1 - f.t / 0.35; if(a <= 0) continue;
-    c.globalAlpha = a; c.fillStyle = '#fff'; const g = f.t * 28; c.fillRect(q.x - g, q.y - g, q.w + 2 * g, q.h + 2 * g); c.globalAlpha = 1; }
+  // the new sound grows and flies away from the brick it joined
+  for(const f of BK.fx){ const q = f.q, k = f.t / FX_T; if(k >= 1) continue;
+    const e = 1 - (1 - Math.min(1, k * 2.2)) ** 3, fly = Math.max(0, k - 0.35) / 0.65;
+    c.save(); c.globalAlpha = 1 - fly * fly; c.translate(q.x + q.w / 2 + f.dx * fly, q.y + q.h / 2 - fly * 0.45 * s);
+    const sc = 1 + 3.6 * e; c.scale(sc, sc);
+    c.font = `700 ${Math.round(BK.bh * 0.8)}px system-ui, "Noto Sans Devanagari", sans-serif`; c.lineWidth = 4; c.strokeStyle = '#2a1030'; c.fillStyle = '#fff3a8';
+    c.strokeText(f.word, 0, 0); c.fillText(f.word, 0, 0); c.restore(); }
   // bar and ball
   c.fillStyle = '#ffa766'; c.beginPath(); c.roundRect(BK.pad.x - BK.pad.w / 2, BK.pad.y - BK.pad.h / 2, BK.pad.w, BK.pad.h, BK.pad.h / 2); c.fill();
-  const b = BK.ball; if(b){ c.fillStyle = '#fff'; c.shadowColor = '#fff'; c.shadowBlur = 8; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill(); c.shadowBlur = 0; }
+  const b = BK.ball; if(b){ c.fillStyle = '#fff'; c.shadowColor = '#fff'; c.shadowBlur = 8; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill(); c.shadowBlur = 0; c.fillStyle = '#7a1fa2'; c.font = `700 ${Math.round(b.r * 1.25)}px system-ui, "Noto Sans Devanagari", sans-serif`; c.fillText(BK.v.ch, b.x, b.y + 1); }
 }
-let bkLast = 0;
+let bkLast = 0; const FX_T = 1.3;
 function bkLoop(ts){
   BK.raf = 0; if(!$('#brk').classList.contains('show')){ BK.on = false; return; }
   const dt = Math.min(0.033, (ts - bkLast) / 1000 || 0.016); bkLast = ts;
   if(!document.hidden && BK.state !== 'over') bkStep(dt);
-  BK.fx.forEach(f => f.t += dt); BK.fx = BK.fx.filter(f => f.t < 0.35);
+  BK.fx.forEach(f => f.t += dt); BK.fx = BK.fx.filter(f => f.t < FX_T);
   bkDraw(); BK.raf = requestAnimationFrame(bkLoop);
 }
 function bkOpen(){
