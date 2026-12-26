@@ -2514,7 +2514,7 @@ function bkBuild(){
   }
   BK.total = BK.bricks.length;
 }
-function bkSpeed(){ return BK.s * 0.95 * Math.min(1.5, 1 + 0.06 * (BK.level - 1)); }
+function bkSpeed(){ return BK.s * 0.55 * Math.min(1.4, 1 + 0.05 * (BK.level - 1)); }
 function bkServe(){ BK.state = 'ready'; BK.ball = {x:BK.pad.x, y:BK.pad.y - BK.pad.h / 2 - 0.02 * BK.s, vx:0, vy:0, r:0.018 * BK.s}; $('#bkMsg').textContent = 'Tap to throw the ball'; }
 function bkAim(fromX, fromY, off){        // aim at the gap in the wall; where the ball meets the bar bends it a little
   const a = Math.atan2(BK.cx - fromX, fromY - (BK.cy + BK.R)) + off * 0.35, sp = bkSpeed();
