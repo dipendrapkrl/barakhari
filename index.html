@@ -2752,6 +2752,11 @@ function tbKey(k){
   else if(k === '✓'){ if(TB.ans) return tbSubmit(); }
   else if(TB.ans.length < 3){ TB.ans += k; }
   $('#tbAns').textContent = tbDig(TB.ans);
+  // as soon as as many digits as the answer has are typed, it is submitted by itself (✓ is only needed for a shorter wrong answer)
+  if(k !== '⌫' && k !== '✓' && TB.ans.length === String(TB.n * TB.qs[TB.i]).length){
+    const snap = TB.ans, at = TB.i;
+    setTimeout(() => { if(!TB.locked && TB.i === at && TB.ans === snap) tbSubmit(); }, 250);
+  }
 }
 function tbSubmit(){
   const q = TB.qs[TB.i], right = TB.n * q, eq = `${tbDig(TB.n)} × ${tbDig(q)} = ${tbDig(right)}`;
