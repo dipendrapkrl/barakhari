@@ -2757,6 +2757,10 @@ function tbSubmit(){
   const q = TB.qs[TB.i], right = TB.n * q, eq = `${tbDig(TB.n)} × ${tbDig(q)} = ${tbDig(right)}`;
   if(parseInt(TB.ans, 10) === right){
     TB.locked = true; $('#tbBar i').classList.add('stop');
+    if(TB.tries > 0){   // right only on the second try: it does not score
+      $('#tbMsg').className = 'msg bad'; $('#tbMsg').textContent = `✅ Right! But it was your second try, so this one does not score. ${eq}`;
+      setTimeout(tbNext, 2400); return;
+    }
     if(TB.peeked){      // looked at the table for this question: right, but it does not score
       $('#tbMsg').className = 'msg bad'; $('#tbMsg').textContent = `✅ Right! You looked at the table, so this one does not score. ${eq}`;
       setTimeout(tbNext, 2400); return;
@@ -2772,7 +2776,7 @@ function tbSubmit(){
     statWrong(); TB.tries++;
     const a = $('#tbAns'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
     $('#tbMsg').className = 'msg bad';
-    if(TB.tries < 2){ $('#tbMsg').textContent = 'Not quite ❌ Try again'; TB.ans = ''; a.textContent = ''; }
+    if(TB.tries < 2){ $('#tbMsg').textContent = 'Not quite ❌ Try again (it will not score now)'; TB.ans = ''; a.textContent = ''; }
     else { TB.locked = true; $('#tbBar i').classList.add('stop'); $('#tbMsg').textContent = `❌ The answer is ${eq}`; setTimeout(tbNext, 2800); }
   }
 }
