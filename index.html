@@ -535,7 +535,9 @@
         <div class="hint">Which table do you want to practise? Answer each question within 5 seconds to score!</div>
         <div id="tbGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:26rem;margin:14px auto"></div>
         <div id="tbRecent" style="max-width:26rem;margin:18px auto 0;font-size:1rem"></div>
+        <div style="text-align:center;margin-top:14px"><button class="btn alt" id="tbStatBtn">📊 My results · correct and mistakes</button></div>
       </div>
+      <div id="tbReport" hidden style="max-width:30rem;margin:0 auto"></div>
       <div id="tbPlay" hidden>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button class="btn alt" id="tbBack">← Tables</button><span id="tbInfo" style="font-size:1.1rem"></span></div>
         <div id="tbQ" style="font-size:min(14vw,3.4rem);font-weight:700;text-align:center;margin:16px 0 8px"></div>
@@ -1653,7 +1655,7 @@ const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Mat
 // three players: stars, best scores, saved sentences and the Easy/Hard choices are kept separately for each.
 // Player 1 keeps the plain keys (so anything saved before players existed stays with player 1); players 2 and 3 use key@p2 / key@p3.
 const PROFILE_DEFAULTS = [{id: 'p1', name: 'Player 1', icon: '🦖'}, {id: 'p2', name: 'Player 2', icon: '🦄'}, {id: 'p3', name: 'Player 3', icon: '🚀'}];
-const PER_PROFILE = new Set(['ne-stats', 'ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner', 'ne-rw-easy', 'ne-bk-easy', 'ne-bk-best', 'ne-tb-hist']);
+const PER_PROFILE = new Set(['ne-stats', 'ne-stars', 'ne-sl-best', 'ne-write', 'ne-write-saved', 'ne-combos', 'ne-sl-easy', 'ne-mz-best', 'ne-mz-easy', 'ne-q-easy', 'ne-lq-easy', 'ne-ld-easy', 'ne-ct-easy', 'ne-tr-easy', 'ne-bp-beginner', 'ne-beginner', 'ne-rw-easy', 'ne-bk-easy', 'ne-bk-best', 'ne-tb-hist', 'ne-tb-log']);
 let PROFILES = PROFILE_DEFAULTS, PID = 'p1';
 try{
   const saved = JSON.parse(localStorage.getItem('ne-profiles') || 'null');
@@ -2709,6 +2711,22 @@ function bkOpen(){
 const TB = {LIMIT:5, n:0, qs:[], i:0, ans:'', tries:0, score:0, locked:false, dev:store.get('ne-tb-dev', false)};
 const tbDig = v => String(v).replace(/\d/g, d => TB.dev ? '०१२३४५६७८९'[d] : d);
 const tbEN = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+// every question's outcome is kept for the player: {t, n, m, o} with o = ok | wrong | retry (right on the 2nd try) | slow | peek (looked at the table)
+function tbLog(o){ const l = store.get('ne-tb-log', []); l.push({t:Date.now(), n:TB.n, m:TB.qs[TB.i], o}); store.set('ne-tb-log', l.slice(-3000)); }
+function tbReport(){
+  const log = store.get('ne-tb-log', []), day0 = new Date().setHours(0, 0, 0, 0), bad = r => r.o !== 'ok';
+  const cnt = a => `✅ ${tbDig(a.filter(r => !bad(r)).length)} &nbsp; ❌ ${tbDig(a.filter(bad).length)}`;
+  const rows = Array.from({length:10}, (_, k) => { const a = log.filter(r => r.n === k + 1); return a.length ? `<div style="display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px dotted rgba(127,127,127,.4)"><span>${tbDig(k + 1)}× table</span><span>${cnt(a)}</span></div>` : ''; }).join('');
+  const miss = {}; for(const r of log.filter(bad)){ const key = r.n + '×' + r.m, e = miss[key] || (miss[key] = {n:r.n, m:r.m, wrong:0, retry:0, slow:0, peek:0}); e[r.o]++; }
+  const list = Object.values(miss).sort((a, b) => (b.wrong + b.retry + b.slow + b.peek) - (a.wrong + a.retry + a.slow + a.peek)).slice(0, 15).map(e =>
+    `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px dotted rgba(127,127,127,.4)"><span>${tbDig(e.n)} × ${tbDig(e.m)} = <b>${tbDig(e.n * e.m)}</b></span><span>${e.wrong ? '❌' + tbDig(e.wrong) + ' ' : ''}${e.retry ? '🔁' + tbDig(e.retry) + ' ' : ''}${e.slow ? '⏱' + tbDig(e.slow) + ' ' : ''}${e.peek ? '📖' + tbDig(e.peek) : ''}</span></div>`).join('');
+  $('#tbReport').innerHTML = `<button class="btn alt" id="tbRepBack">← Tables</button>
+    <h3 style="margin:14px 0 6px">Today · आज</h3><div style="font-size:1.3rem">${log.some(r => r.t >= day0) ? cnt(log.filter(r => r.t >= day0)) : 'Nothing yet'}</div>
+    <h3 style="margin:14px 0 6px">All time · जम्मा</h3><div style="font-size:1.3rem">${log.length ? cnt(log) : 'Nothing yet'}</div>
+    ${rows ? '<h3 style="margin:14px 0 6px">By table</h3>' + rows : ''}
+    ${list ? '<h3 style="margin:14px 0 4px">Mistakes to practise</h3><div style="opacity:.75;font-size:.85rem;margin-bottom:4px">❌ wrong · 🔁 right on 2nd try · ⏱ too slow · 📖 looked at the table</div>' + list : ''}`;
+  $('#tbRepBack').addEventListener('click', () => { $('#tbReport').hidden = true; $('#tbPick').hidden = false; });
+}
 // every finished round is kept for the player: {t: when, n: table, s: score out of 10, sec: seconds taken}
 const tbHist = () => store.get('ne-tb-hist', []);
 const tbBest = n => tbHist().filter(r => r.n === n).reduce((m, r) => Math.max(m, r.s), -1);
@@ -2763,26 +2781,29 @@ function tbSubmit(){
   if(parseInt(TB.ans, 10) === right){
     TB.locked = true; $('#tbBar i').classList.add('stop');
     if(TB.tries > 0){   // right only on the second try: it does not score
+      tbLog('retry');
       $('#tbMsg').className = 'msg bad'; $('#tbMsg').textContent = `✅ Right! But it was your second try, so this one does not score. ${eq}`;
       setTimeout(tbNext, 2400); return;
     }
     if(TB.peeked){      // looked at the table for this question: right, but it does not score
+      tbLog('peek');
       $('#tbMsg').className = 'msg bad'; $('#tbMsg').textContent = `✅ Right! You looked at the table, so this one does not score. ${eq}`;
       setTimeout(tbNext, 2400); return;
     }
     const sec = (Date.now() - TB.qt) / 1000;
     if(sec > TB.LIMIT){      // right, but slower than 5 seconds: it does not count as a success
+      tbLog('slow');
       $('#tbMsg').className = 'msg bad'; $('#tbMsg').textContent = `✅ Right, but ⏱ ${Math.round(sec)} seconds is too slow, so it does not score. Try within 5! ${eq}`;
       setTimeout(tbNext, 2600); return;
     }
-    TB.score++; addStar(); say('शाबास'); $('#tbMsg').className = 'msg good'; $('#tbMsg').textContent = `शाबास! ✅ ${eq}`;
+    tbLog('ok'); TB.score++; addStar(); say('शाबास'); $('#tbMsg').className = 'msg good'; $('#tbMsg').textContent = `शाबास! ✅ ${eq}`;
     $('#tbInfo').textContent = `${tbDig(TB.i + 1)} / ${tbDig(10)} · ⭐ ${tbDig(TB.score)}`; setTimeout(tbNext, 1400);
   } else {
     statWrong(); TB.tries++;
     const a = $('#tbAns'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
     $('#tbMsg').className = 'msg bad';
     if(TB.tries < 2){ $('#tbMsg').textContent = 'Not quite ❌ Try again (it will not score now)'; TB.ans = ''; a.textContent = ''; }
-    else { TB.locked = true; $('#tbBar i').classList.add('stop'); $('#tbMsg').textContent = `❌ The answer is ${eq}`; setTimeout(tbNext, 2800); }
+    else { tbLog('wrong'); TB.locked = true; $('#tbBar i').classList.add('stop'); $('#tbMsg').textContent = `❌ The answer is ${eq}`; setTimeout(tbNext, 2800); }
   }
 }
 function tbSayQ(){
@@ -2794,6 +2815,7 @@ function tbSayQ(){
   $('#tbGrid').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if(b) tbStart(+b.dataset.n); });
   $('#tbPad').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if(b) tbKey(b.dataset.k); });
   $('#tbBack').addEventListener('click', tbHome);
+  $('#tbStatBtn').addEventListener('click', () => { tbReport(); $('#tbPick').hidden = true; $('#tbReport').hidden = false; });
   $('#tbHear').addEventListener('click', tbSayQ);
   $('#tbShow').addEventListener('click', () => { const L = $('#tbList'); L.hidden = !L.hidden; if(!L.hidden) TB.peeked = true; $('#tbShow').textContent = L.hidden ? '📖 Show the table' : '📖 Hide the table'; tbList(); });
   const dg = () => { $('#tbDig').textContent = TB.dev ? '123' : '१२३'; };
