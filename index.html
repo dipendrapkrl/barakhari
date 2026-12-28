@@ -224,6 +224,11 @@
   .lq-letter.in { animation:popIn .5s ease both; }
   .lq-letter.shake { animation:shake .5s; }
   #tbAns.shake { animation:shake .5s; }
+  #tbBar { height:10px; max-width:21rem; margin:0 auto 10px; border-radius:6px; background:rgba(127,127,127,.25); overflow:hidden; }
+  #tbBar i { display:block; height:100%; width:100%; background:#2f9e5a; border-radius:6px; }
+  #tbBar i.run { animation:tbDrain 5s linear forwards; }
+  #tbBar i.stop { animation-play-state:paused; }
+  @keyframes tbDrain { 0% { width:100%; background:#2f9e5a; } 60% { background:#f0b429; } 100% { width:0; background:#e8505b; } }
   .opts button.right { animation:bob .6s ease 2; }
   .confetti-layer { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:50; }
   .fx { position:absolute; left:50%; top:45%; font-size:2.6rem; animation:burst 1.1s ease-out forwards; }
@@ -527,13 +532,14 @@
   <section id="tables">
     <div class="panel">
       <div id="tbPick">
-        <div class="hint">Which table do you want to practise?</div>
+        <div class="hint">Which table do you want to practise? Answer each question within 5 seconds to score!</div>
         <div id="tbGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:26rem;margin:14px auto"></div>
         <div id="tbRecent" style="max-width:26rem;margin:18px auto 0;font-size:1rem"></div>
       </div>
       <div id="tbPlay" hidden>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button class="btn alt" id="tbBack">← Tables</button><span id="tbInfo" style="font-size:1.1rem"></span></div>
         <div id="tbQ" style="font-size:min(14vw,3.4rem);font-weight:700;text-align:center;margin:16px 0 8px"></div>
+        <div id="tbBar"><i></i></div>
         <div id="tbAns" style="font-size:min(14vw,3.4rem);font-weight:700;text-align:center;min-height:1.4em;min-width:3.2em;margin:0 auto 6px;padding:2px 14px;border:3px solid var(--acc);border-radius:16px;width:fit-content"></div>
         <div class="msg" id="tbMsg" style="min-height:1.6em"></div>
         <div id="tbPad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:21rem;margin:10px auto"></div>
@@ -2700,7 +2706,7 @@ function bkOpen(){
 })();
 
 // ---------- Math: times tables. Pick a table 1-10, answer 10 questions by tapping the on-screen number keys ----------
-const TB = {n:0, qs:[], i:0, ans:'', tries:0, score:0, locked:false, dev:store.get('ne-tb-dev', false)};
+const TB = {LIMIT:5, n:0, qs:[], i:0, ans:'', tries:0, score:0, locked:false, dev:store.get('ne-tb-dev', false)};
 const tbDig = v => String(v).replace(/\d/g, d => TB.dev ? '०१२३४५६७८९'[d] : d);
 const tbEN = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 // every finished round is kept for the player: {t: when, n: table, s: score out of 10, sec: seconds taken}
@@ -2715,7 +2721,8 @@ function tbBuild(){
   $('#tbPad').innerHTML = ['1','2','3','4','5','6','7','8','9','⌫','0','✓'].map(k => `<button class="btn ${k === '✓' ? '' : 'alt'}" data-k="${k}" style="font-size:1.9rem;padding:16px 0;touch-action:manipulation;${k === '✓' ? 'background:#2f9e5a;color:#fff' : ''}">${/\d/.test(k) ? tbDig(k) : k}</button>`).join('');
 }
 function tbShowQ(){
-  const q = TB.qs[TB.i]; TB.ans = ''; TB.tries = 0; TB.locked = false;
+  const q = TB.qs[TB.i]; TB.ans = ''; TB.tries = 0; TB.locked = false; TB.qt = Date.now();
+  const bar = $('#tbBar i'); bar.className = ''; void bar.offsetWidth; bar.className = 'run';       // 5 seconds to answer: the bar runs down
   $('#tbQ').textContent = `${tbDig(TB.n)} × ${tbDig(q)} = ?`; $('#tbAns').textContent = ''; $('#tbMsg').textContent = ''; $('#tbMsg').className = 'msg';
   $('#tbInfo').textContent = `${tbDig(TB.i + 1)} / ${tbDig(10)} · ⭐ ${tbDig(TB.score)}`;
   tbList();
@@ -2748,14 +2755,20 @@ function tbKey(k){
 function tbSubmit(){
   const q = TB.qs[TB.i], right = TB.n * q, eq = `${tbDig(TB.n)} × ${tbDig(q)} = ${tbDig(right)}`;
   if(parseInt(TB.ans, 10) === right){
-    TB.locked = true; TB.score++; addStar(); say('शाबास'); $('#tbMsg').className = 'msg good'; $('#tbMsg').textContent = `शाबास! ✅ ${eq}`;
+    TB.locked = true; $('#tbBar i').classList.add('stop');
+    const sec = (Date.now() - TB.qt) / 1000;
+    if(sec > TB.LIMIT){      // right, but slower than 5 seconds: it does not count as a success
+      $('#tbMsg').className = 'msg bad'; $('#tbMsg').textContent = `✅ Right, but ⏱ ${Math.round(sec)} seconds is too slow, so it does not score. Try within 5! ${eq}`;
+      setTimeout(tbNext, 2600); return;
+    }
+    TB.score++; addStar(); say('शाबास'); $('#tbMsg').className = 'msg good'; $('#tbMsg').textContent = `शाबास! ✅ ${eq}`;
     $('#tbInfo').textContent = `${tbDig(TB.i + 1)} / ${tbDig(10)} · ⭐ ${tbDig(TB.score)}`; setTimeout(tbNext, 1400);
   } else {
     statWrong(); TB.tries++;
     const a = $('#tbAns'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
     $('#tbMsg').className = 'msg bad';
     if(TB.tries < 2){ $('#tbMsg').textContent = 'Not quite ❌ Try again'; TB.ans = ''; a.textContent = ''; }
-    else { TB.locked = true; $('#tbMsg').textContent = `❌ The answer is ${eq}`; setTimeout(tbNext, 2800); }
+    else { TB.locked = true; $('#tbBar i').classList.add('stop'); $('#tbMsg').textContent = `❌ The answer is ${eq}`; setTimeout(tbNext, 2800); }
   }
 }
 function tbSayQ(){
