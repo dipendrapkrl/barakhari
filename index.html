@@ -2721,7 +2721,8 @@ function tbBuild(){
   $('#tbPad').innerHTML = ['1','2','3','4','5','6','7','8','9','⌫','0','✓'].map(k => `<button class="btn ${k === '✓' ? '' : 'alt'}" data-k="${k}" style="font-size:1.9rem;padding:16px 0;touch-action:manipulation;${k === '✓' ? 'background:#2f9e5a;color:#fff' : ''}">${/\d/.test(k) ? tbDig(k) : k}</button>`).join('');
 }
 function tbShowQ(){
-  const q = TB.qs[TB.i]; TB.ans = ''; TB.tries = 0; TB.locked = false; TB.qt = Date.now();
+  const q = TB.qs[TB.i]; TB.ans = ''; TB.tries = 0; TB.locked = false; TB.qt = Date.now(); TB.peeked = false;
+  $('#tbList').hidden = true; $('#tbShow').textContent = '📖 Show the table';        // the table is hidden again for every new question
   const bar = $('#tbBar i'); bar.className = ''; void bar.offsetWidth; bar.className = 'run';       // 5 seconds to answer: the bar runs down
   $('#tbQ').textContent = `${tbDig(TB.n)} × ${tbDig(q)} = ?`; $('#tbAns').textContent = ''; $('#tbMsg').textContent = ''; $('#tbMsg').className = 'msg';
   $('#tbInfo').textContent = `${tbDig(TB.i + 1)} / ${tbDig(10)} · ⭐ ${tbDig(TB.score)}`;
@@ -2756,6 +2757,10 @@ function tbSubmit(){
   const q = TB.qs[TB.i], right = TB.n * q, eq = `${tbDig(TB.n)} × ${tbDig(q)} = ${tbDig(right)}`;
   if(parseInt(TB.ans, 10) === right){
     TB.locked = true; $('#tbBar i').classList.add('stop');
+    if(TB.peeked){      // looked at the table for this question: right, but it does not score
+      $('#tbMsg').className = 'msg bad'; $('#tbMsg').textContent = `✅ Right! You looked at the table, so this one does not score. ${eq}`;
+      setTimeout(tbNext, 2400); return;
+    }
     const sec = (Date.now() - TB.qt) / 1000;
     if(sec > TB.LIMIT){      // right, but slower than 5 seconds: it does not count as a success
       $('#tbMsg').className = 'msg bad'; $('#tbMsg').textContent = `✅ Right, but ⏱ ${Math.round(sec)} seconds is too slow, so it does not score. Try within 5! ${eq}`;
@@ -2781,7 +2786,7 @@ function tbSayQ(){
   $('#tbPad').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if(b) tbKey(b.dataset.k); });
   $('#tbBack').addEventListener('click', tbHome);
   $('#tbHear').addEventListener('click', tbSayQ);
-  $('#tbShow').addEventListener('click', () => { const L = $('#tbList'); L.hidden = !L.hidden; $('#tbShow').textContent = L.hidden ? '📖 Show the table' : '📖 Hide the table'; tbList(); });
+  $('#tbShow').addEventListener('click', () => { const L = $('#tbList'); L.hidden = !L.hidden; if(!L.hidden) TB.peeked = true; $('#tbShow').textContent = L.hidden ? '📖 Show the table' : '📖 Hide the table'; tbList(); });
   const dg = () => { $('#tbDig').textContent = TB.dev ? '123' : '१२३'; };
   $('#tbDig').addEventListener('click', () => { TB.dev = !TB.dev; store.set('ne-tb-dev', TB.dev); dg(); tbBuild(); if(!$('#tbPlay').hidden && !TB.locked){ const keep = TB.ans; tbShowQ(); TB.ans = keep; $('#tbAns').textContent = tbDig(keep); } });
   dg();
