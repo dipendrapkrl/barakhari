@@ -457,7 +457,7 @@
       <button class="btn" id="wrSave">💾 Save</button>
       <button class="btn alt" id="wrListen" hidden>👂 Listen</button>
     </div>
-    <p class="hint">Use ⌫ Back to remove the last letter, or 🗑 Clear to start again. Tap a letter in the box to hear it.</p>
+    <p class="hint">Drop a letter anywhere in the white box to add it at the end (drop it on a letter to put it there). Use ⌫ Back to remove the last letter, or 🗑 Clear to start again. Tap a letter in the box to hear it.</p>
     <h3 class="wr-h">💾 Saved · सुरक्षित</h3>
     <div id="wrSaved"></div>
     <h3 class="wr-h">🎙 Sound bites · सुन्ने</h3>
@@ -3159,12 +3159,11 @@ function wrRender(){
   wrArea.innerHTML = h;
 }
 function wrSave(){ store.set('ne-write', wr); }
-function wrInsertIndex(x, y){
+function wrInsertIndex(x, y){       // dropped on a letter: goes before it (left half) or after it (right half); dropped anywhere else in the box: goes at the end
   const toks = [...wrArea.querySelectorAll('.wr-t')];
   for(let i = 0; i < toks.length; i++){
     const r = toks[i].getBoundingClientRect();
-    if(y < r.top) return i;
-    if(y <= r.bottom && x < r.left + r.width/2) return i;
+    if(x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return x < r.left + r.width / 2 ? i : i + 1;
   }
   return toks.length;
 }
