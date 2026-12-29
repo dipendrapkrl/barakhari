@@ -535,7 +535,7 @@
         <div class="hint">Which table do you want to practise? Answer each question within 5 seconds to score!</div>
         <div id="tbGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:26rem;margin:14px auto"></div>
         <div id="tbRecent" style="max-width:26rem;margin:18px auto 0;font-size:1rem"></div>
-        <div style="text-align:center;margin-top:14px"><button class="btn alt" id="tbStatBtn">📊 My results · correct and mistakes</button></div>
+        <div style="text-align:center;margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" id="tbMixBtn">🎯 Practise my mistakes</button><button class="btn alt" id="tbStatBtn">📊 My results</button></div>
       </div>
       <div id="tbReport" hidden style="max-width:30rem;margin:0 auto"></div>
       <div id="tbPlay" hidden>
@@ -2712,7 +2712,8 @@ const TB = {LIMIT:5, n:0, qs:[], i:0, ans:'', tries:0, score:0, locked:false, de
 const tbDig = v => String(v).replace(/\d/g, d => TB.dev ? '०१२३४५६७८९'[d] : d);
 const tbEN = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 // every question's outcome is kept for the player: {t, n, m, o} with o = ok | wrong | retry (right on the 2nd try) | slow | peek (looked at the table)
-function tbLog(o){ const l = store.get('ne-tb-log', []); l.push({t:Date.now(), n:TB.n, m:TB.qs[TB.i], o}); store.set('ne-tb-log', l.slice(-3000)); }
+const tbN = () => TB.ns ? TB.ns[TB.i] : TB.n;      // the table of the question on screen (a mistakes round mixes tables)
+function tbLog(o){ const l = store.get('ne-tb-log', []); l.push({t:Date.now(), n:tbN(), m:TB.qs[TB.i], o}); store.set('ne-tb-log', l.slice(-3000)); }
 function tbReport(){
   const log = store.get('ne-tb-log', []), day0 = new Date().setHours(0, 0, 0, 0), bad = r => r.o !== 'ok';
   const cnt = a => `✅ ${tbDig(a.filter(r => !bad(r)).length)} &nbsp; ❌ ${tbDig(a.filter(bad).length)}`;
@@ -2724,44 +2725,58 @@ function tbReport(){
     <h3 style="margin:14px 0 6px">Today · आज</h3><div style="font-size:1.3rem">${log.some(r => r.t >= day0) ? cnt(log.filter(r => r.t >= day0)) : 'Nothing yet'}</div>
     <h3 style="margin:14px 0 6px">All time · जम्मा</h3><div style="font-size:1.3rem">${log.length ? cnt(log) : 'Nothing yet'}</div>
     ${rows ? '<h3 style="margin:14px 0 6px">By table</h3>' + rows : ''}
-    ${list ? '<h3 style="margin:14px 0 4px">Mistakes to practise</h3><div style="opacity:.75;font-size:.85rem;margin-bottom:4px">❌ wrong · 🔁 right on 2nd try · ⏱ too slow · 📖 looked at the table</div>' + list : ''}`;
+    ${list ? '<h3 style="margin:14px 0 4px">Mistakes to practise</h3><button class="btn" id="tbRepMix" style="margin:4px 0 8px">🎯 Practise these now</button><div style="opacity:.75;font-size:.85rem;margin-bottom:4px">❌ wrong · 🔁 right on 2nd try · ⏱ too slow · 📖 looked at the table</div>' + list : ''}`;
+  if($('#tbRepMix')) $('#tbRepMix').addEventListener('click', tbStartMix);
   $('#tbRepBack').addEventListener('click', () => { $('#tbReport').hidden = true; $('#tbPick').hidden = false; });
 }
 // every finished round is kept for the player: {t: when, n: table, s: score out of 10, sec: seconds taken}
 const tbHist = () => store.get('ne-tb-hist', []);
-const tbBest = n => tbHist().filter(r => r.n === n).reduce((m, r) => Math.max(m, r.s), -1);
+const tbBest = n => tbHist().filter(r => r.n === n && n > 0).reduce((m, r) => Math.max(m, r.s), -1);
 const tbTime = sec => sec >= 60 ? `${Math.floor(sec / 60)}m ${sec % 60}s` : `${sec}s`;
 function tbBuild(){
   $('#tbGrid').innerHTML = Array.from({length:10}, (_, k) => { const b = tbBest(k + 1);
     return `<button class="btn" data-n="${k + 1}" style="font-size:1.6rem;padding:12px 0 8px;line-height:1.2">${tbDig(k + 1)}<br><small style="font-size:.7rem;opacity:.85">${b < 0 ? '&nbsp;' : (b >= 10 ? '🏆 ' : '⭐ ') + tbDig(b) + '/' + tbDig(10)}</small></button>`; }).join('');
+  const nm = tbMistakes().length; $('#tbMixBtn').textContent = nm ? `🎯 Practise my mistakes (${tbDig(nm)})` : '🎯 No mistakes to practise yet'; $('#tbMixBtn').disabled = !nm;
   const h = tbHist().slice(-6).reverse();
-  $('#tbRecent').innerHTML = h.length ? '<div style="opacity:.8;margin-bottom:4px">Recent rounds · हालका</div>' + h.map(r => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px dotted rgba(127,127,127,.4)"><span>${new Date(r.t).toLocaleDateString(undefined, {month:'short', day:'numeric'})} · ${tbDig(r.n)}×</span><span>${r.s >= 10 ? '🏆' : '⭐'} ${tbDig(r.s)}/${tbDig(10)}</span><span style="opacity:.75">${tbTime(r.sec)}</span></div>`).join('') : '';
+  $('#tbRecent').innerHTML = h.length ? '<div style="opacity:.8;margin-bottom:4px">Recent rounds · हालका</div>' + h.map(r => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px dotted rgba(127,127,127,.4)"><span>${new Date(r.t).toLocaleDateString(undefined, {month:'short', day:'numeric'})} · ${r.n ? tbDig(r.n) + '×' : '🎯 mistakes'}</span><span>${r.s >= (r.of || 10) ? '🏆' : '⭐'} ${tbDig(r.s)}/${tbDig(r.of || 10)}</span><span style="opacity:.75">${tbTime(r.sec)}</span></div>`).join('') : '';
   $('#tbPad').innerHTML = ['1','2','3','4','5','6','7','8','9','⌫','0','✓'].map(k => `<button class="btn ${k === '✓' ? '' : 'alt'}" data-k="${k}" style="font-size:1.9rem;padding:16px 0;touch-action:manipulation;${k === '✓' ? 'background:#2f9e5a;color:#fff' : ''}">${/\d/.test(k) ? tbDig(k) : k}</button>`).join('');
 }
 function tbShowQ(){
   const q = TB.qs[TB.i]; TB.ans = ''; TB.tries = 0; TB.locked = false; TB.qt = Date.now(); TB.peeked = false;
   $('#tbList').hidden = true; $('#tbShow').textContent = '📖 Show the table';        // the table is hidden again for every new question
   const bar = $('#tbBar i'); bar.className = ''; void bar.offsetWidth; bar.className = 'run';       // 5 seconds to answer: the bar runs down
-  $('#tbQ').textContent = `${tbDig(TB.n)} × ${tbDig(q)} = ?`; $('#tbAns').textContent = ''; $('#tbMsg').textContent = ''; $('#tbMsg').className = 'msg';
-  $('#tbInfo').textContent = `${tbDig(TB.i + 1)} / ${tbDig(10)} · ⭐ ${tbDig(TB.score)}`;
+  $('#tbQ').textContent = `${tbDig(tbN())} × ${tbDig(q)} = ?`; $('#tbAns').textContent = ''; $('#tbMsg').textContent = ''; $('#tbMsg').className = 'msg';
+  $('#tbInfo').textContent = `${tbDig(TB.i + 1)} / ${tbDig(TB.qs.length)} · ⭐ ${tbDig(TB.score)}`;
   tbList();
 }
 function tbList(){
   const L = $('#tbList'); if(L.hidden) return;
-  L.innerHTML = Array.from({length:10}, (_, k) => `${tbDig(TB.n)} × ${tbDig(k + 1)} = <b>${tbDig(TB.n * (k + 1))}</b>`).join('<br>');
+  L.innerHTML = Array.from({length:10}, (_, k) => `${tbDig(tbN())} × ${tbDig(k + 1)} = <b>${tbDig(tbN() * (k + 1))}</b>`).join('<br>');
 }
 function tbStart(n){
-  TB.n = n; TB.qs = shuffle(Array.from({length:10}, (_, k) => k + 1)); TB.i = 0; TB.score = 0; TB.t0 = Date.now();
+  TB.n = n; TB.ns = null; TB.mix = false; TB.qs = shuffle(Array.from({length:10}, (_, k) => k + 1)); TB.i = 0; TB.score = 0; TB.t0 = Date.now();
   $('#tbPick').hidden = true; $('#tbPlay').hidden = false; $('#tbPad').style.display = 'grid'; tbShowQ();
 }
+// the questions this player still gets wrong: looks at the last 4 tries of each question; the more mistakes in them, the more likely it is picked
+function tbMistakes(){
+  const by = {}; for(const r of store.get('ne-tb-log', [])){ (by[r.n + '×' + r.m] = by[r.n + '×' + r.m] || []).push(r); }
+  return Object.values(by).map(a => { const last = a.slice(-4); return {n:a[0].n, m:a[0].m, w:last.filter(r => r.o !== 'ok').length}; }).filter(e => e.w > 0);
+}
+function tbStartMix(){
+  const pool = tbMistakes(); if(!pool.length) return;
+  const pick = []; const bag = pool.slice();
+  while(pick.length < 10 && bag.length){ const tot = bag.reduce((t, e) => t + e.w, 0); let x = Math.random() * tot, k = 0; while(k < bag.length - 1 && (x -= bag[k].w) > 0) k++; pick.push(bag.splice(k, 1)[0]); }
+  TB.n = 0; TB.mix = true; TB.ns = pick.map(e => e.n); TB.qs = pick.map(e => e.m); TB.i = 0; TB.score = 0; TB.t0 = Date.now();
+  $('#tbPick').hidden = true; $('#tbReport').hidden = true; $('#tbPlay').hidden = false; $('#tbPad').style.display = 'grid'; tbShowQ();
+}
 function tbNext(){
-  if(TB.i < 9){ TB.i++; tbShowQ(); return; }
+  if(TB.i < TB.qs.length - 1){ TB.i++; tbShowQ(); return; }
   TB.locked = true; $('#tbPad').style.display = 'none'; $('#tbAns').textContent = '';
-  const prevBest = tbBest(TB.n), h = tbHist(); h.push({t:Date.now(), n:TB.n, s:TB.score, sec:Math.round((Date.now() - TB.t0) / 1000)}); store.set('ne-tb-hist', h.slice(-300));
-  $('#tbQ').textContent = `${TB.score >= 10 ? '🏆' : TB.score >= 7 ? '🌟' : '👍'} ${tbDig(TB.score)} / ${tbDig(10)}`;
-  $('#tbMsg').className = 'msg good'; $('#tbMsg').innerHTML = `${TB.score >= 10 ? 'शाबास! All right!' : 'Well done!'}${TB.score > prevBest && prevBest >= 0 ? '<br>🏅 New best for this table!' : ''}<br><button class="btn" id="tbAgain" style="margin-top:10px">↻ Again</button> <button class="btn alt" id="tbOther" style="margin-top:10px">Other table</button>`;
-  if(TB.score >= 10){ addStar(); say('शाबास'); }
-  $('#tbAgain').addEventListener('click', () => tbStart(TB.n)); $('#tbOther').addEventListener('click', tbHome);
+  const len = TB.qs.length, prevBest = tbBest(TB.n), h = tbHist(); h.push({t:Date.now(), n:TB.n, s:TB.score, of:len, sec:Math.round((Date.now() - TB.t0) / 1000)}); store.set('ne-tb-hist', h.slice(-300));
+  $('#tbQ').textContent = `${TB.score >= len ? '🏆' : TB.score >= len * 0.7 ? '🌟' : '👍'} ${tbDig(TB.score)} / ${tbDig(len)}`;
+  $('#tbMsg').className = 'msg good'; $('#tbMsg').innerHTML = `${TB.score >= len ? 'शाबास! All right!' : 'Well done!'}${!TB.mix && TB.score > prevBest && prevBest >= 0 ? '<br>🏅 New best for this table!' : ''}<br><button class="btn" id="tbAgain" style="margin-top:10px">↻ Again</button> <button class="btn alt" id="tbOther" style="margin-top:10px">Other table</button>`;
+  if(TB.score >= len){ addStar(); say('शाबास'); }
+  $('#tbAgain').addEventListener('click', () => TB.mix ? tbStartMix() : tbStart(TB.n)); $('#tbOther').addEventListener('click', tbHome);
 }
 function tbHome(){ TB.locked = true; tbBuild(); $('#tbPlay').hidden = true; $('#tbPick').hidden = false; }
 function tbKey(k){
@@ -2771,13 +2786,13 @@ function tbKey(k){
   else if(TB.ans.length < 3){ TB.ans += k; }
   $('#tbAns').textContent = tbDig(TB.ans);
   // as soon as as many digits as the answer has are typed, it is submitted by itself (✓ is only needed for a shorter wrong answer)
-  if(k !== '⌫' && k !== '✓' && TB.ans.length === String(TB.n * TB.qs[TB.i]).length){
+  if(k !== '⌫' && k !== '✓' && TB.ans.length === String(tbN() * TB.qs[TB.i]).length){
     const snap = TB.ans, at = TB.i;
     setTimeout(() => { if(!TB.locked && TB.i === at && TB.ans === snap) tbSubmit(); }, 250);
   }
 }
 function tbSubmit(){
-  const q = TB.qs[TB.i], right = TB.n * q, eq = `${tbDig(TB.n)} × ${tbDig(q)} = ${tbDig(right)}`;
+  const q = TB.qs[TB.i], right = tbN() * q, eq = `${tbDig(tbN())} × ${tbDig(q)} = ${tbDig(right)}`;
   if(parseInt(TB.ans, 10) === right){
     TB.locked = true; $('#tbBar i').classList.add('stop');
     if(TB.tries > 0){   // right only on the second try: it does not score
@@ -2797,7 +2812,7 @@ function tbSubmit(){
       setTimeout(tbNext, 2600); return;
     }
     tbLog('ok'); TB.score++; addStar(); say('शाबास'); $('#tbMsg').className = 'msg good'; $('#tbMsg').textContent = `शाबास! ✅ ${eq}`;
-    $('#tbInfo').textContent = `${tbDig(TB.i + 1)} / ${tbDig(10)} · ⭐ ${tbDig(TB.score)}`; setTimeout(tbNext, 1400);
+    $('#tbInfo').textContent = `${tbDig(TB.i + 1)} / ${tbDig(TB.qs.length)} · ⭐ ${tbDig(TB.score)}`; setTimeout(tbNext, 1400);
   } else {
     statWrong(); TB.tries++;
     const a = $('#tbAns'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
@@ -2807,14 +2822,15 @@ function tbSubmit(){
   }
 }
 function tbSayQ(){
-  if(!('speechSynthesis' in window) || !TB.n) return; stopAllSound();
-  const u = new SpeechSynthesisUtterance(`${tbEN[TB.n]} times ${tbEN[TB.qs[TB.i]]}`); u.lang = 'en-US'; u.rate = 0.85; speechSynthesis.speak(u);
+  if(!('speechSynthesis' in window) || !tbN()) return; stopAllSound();
+  const u = new SpeechSynthesisUtterance(`${tbEN[tbN()]} times ${tbEN[TB.qs[TB.i]]}`); u.lang = 'en-US'; u.rate = 0.85; speechSynthesis.speak(u);
 }
 (function(){
   tbBuild();
   $('#tbGrid').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if(b) tbStart(+b.dataset.n); });
   $('#tbPad').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if(b) tbKey(b.dataset.k); });
   $('#tbBack').addEventListener('click', tbHome);
+  $('#tbMixBtn').addEventListener('click', tbStartMix);
   $('#tbStatBtn').addEventListener('click', () => { tbReport(); $('#tbPick').hidden = true; $('#tbReport').hidden = false; });
   $('#tbHear').addEventListener('click', tbSayQ);
   $('#tbShow').addEventListener('click', () => { const L = $('#tbList'); L.hidden = !L.hidden; if(!L.hidden) TB.peeked = true; $('#tbShow').textContent = L.hidden ? '📖 Show the table' : '📖 Hide the table'; tbList(); });
