@@ -2425,12 +2425,35 @@ function rwSayEn(){
 })();
 
 // ---------- on-device listener (beta): a Nepali speech model that runs in the page, nothing is uploaded ----------
-// BlackfireAI/nepali-asr-xlsr-300m (CC BY-NC-SA 4.0), made 8-bit ONNX by scripts/convert-asr.py and split into parts in models/asr/.
-// The word on screen is scored against every other word with CTC: right if it fits the sound best (or a word that sounds the same does)
-// and fits nearly as well as what the model freely heard. About 340 MB, downloaded once when this listener is first chosen.
+// tinyasr (github.com/dkaraush/tinyasr, Apache 2.0): a 30 MB Nepali model (pull request #207) in WebAssembly, in models/tiny/.
+// What it writes down is judged like the browser's text, by sound (rwHeardOk). Downloaded once when this listener is first chosen.
 let rwEngine = (() => { try{ return JSON.parse(localStorage.getItem('ne-rw-engine')); }catch(e){ return null; } })() || (makeWebSpeech() ? 'browser' : 'device');   // one choice for every player: the model is shared
-const ASR = {sess: null, vocab: null, inv: null, loading: null, dir: null, CACHE: 'barakhari-asr-v1', MARGIN: 4,
-  ORT: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.js', SITE: 'https://dipendrapkrl.github.io/barakhari/models/asr/'};
+const ASR = {worker: null, loading: null, dir: null, CACHE: 'barakhari-asr-v2', SITE: 'https://dipendrapkrl.github.io/barakhari/models/tiny/',
+  FILES: ['ne.tzf.gz', 'silero_vad.onnx.gz'], SIZE: 35, job: 0, wait: {}};
+const ASR_WORKER = `
+let x = null, M = 0;
+const mem = () => new Uint8Array(x.memory.buffer);
+const str = p => { if(!p) return null; const m = mem(); let e = p; while(m[e]) e++; return new TextDecoder().decode(m.slice(p, e)); };
+const put = b => { const p = x.tinyasr_alloc(b.length); mem().set(b, p); return [p, b.length]; };
+onmessage = ev => { const m = ev.data; try{
+  if(m.type === 'init'){
+    x = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), {env: {now: () => performance.now() / 1000}}).exports;
+    const a = put(new Uint8Array(m.model)), v = put(new Uint8Array(m.vad)), err = x.tinyasr_alloc(256);
+    M = x.tinyasr_load(a[0], a[1], v[0], v[1], err, 256);
+    if(!M) throw new Error(str(err) || 'model');
+    x.tinyasr_dealloc(a[0], a[1]); x.tinyasr_dealloc(v[0], v[1]);
+    postMessage({type: 'ready'});
+  } else if(m.type === 'run'){
+    const l = put(new TextEncoder().encode('ne\\0')), err = x.tinyasr_alloc(512);
+    const f = x.tinyasr_file_new(M, l[0], 1, err, 512);
+    if(!f) throw new Error(str(err) || 'file');
+    const words = [], drain = () => { for(let r; (r = x.tinyasr_file_next(f));) words.push(...JSON.parse(str(r))); };
+    for(let o = 0; o < m.x.length; o += 80000){ const c = m.x.subarray(o, Math.min(o + 80000, m.x.length)), p = x.tinyasr_alloc(c.length * 4);
+      new Float32Array(x.memory.buffer, p, c.length).set(c); x.tinyasr_file_push(f, p, c.length); x.tinyasr_dealloc(p, c.length * 4); drain(); }
+    x.tinyasr_file_finish(f); drain(); x.tinyasr_file_free(f);
+    postMessage({type: 'text', id: m.id, text: words.map(w => w.text).join(' ')});
+  }
+} catch(e){ postMessage({type: 'error', id: m.id, text: String(e && e.message || e)}); } };`;
 function setRwEngine(){
   $('#rwEngine').textContent = '👂 Listener: ' + (rwEngine === 'device' ? 'On this device (beta)' : 'Browser');
   $('#rwMic').disabled = rwEngine === 'browser' && !rwDict;
@@ -2450,28 +2473,32 @@ async function asrCached(url, onProg){
   for(;;){ const {done, value} = await rd.read(); if(done) break; chunks.push(value); onProg && onProg(value.length); }
   const blob = new Blob(chunks); await c.put(url, new Response(blob)); return blob;
 }
+const asrGunzip = blob => new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 function asrLoad(){
-  if(ASR.sess) return Promise.resolve();
+  if(ASR.worker) return Promise.resolve();
   if(ASR.loading) return ASR.loading;
   const st = t => { if(rwEngine === 'device') $('#rwState').textContent = t; };
   ASR.loading = (async () => {
     st('👂 Getting the listener ready…');
-    if(!window.ort) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = ASR.ORT; sc.onload = ok; sc.onerror = () => no(new Error('ort')); document.head.appendChild(sc); });
-    // the model sits next to the page on the website; the Android app does not carry it, so it downloads it from the website
-    let man = null;
-    for(const dir of ['models/asr/', ASR.SITE]){ try{ const r = await fetch(dir + 'manifest.json', {cache: 'no-cache'}); if(r.ok){ man = await r.json(); ASR.dir = dir; break; } }catch(e){} }
-    if(!man) throw new Error('manifest');
-    const abs = u => new URL(ASR.dir + u, location.href).href, keep = new Set([...man.parts, 'vocab.json'].map(abs));
-    const c = await caches.open(ASR.CACHE); for(const req of await c.keys()) if(!keep.has(req.url)) await c.delete(req);
-    ASR.vocab = JSON.parse(await (await asrCached(ASR.dir + 'vocab.json')).text()); ASR.inv = Object.fromEntries(Object.entries(ASR.vocab).map(([k, v]) => [v, k]));
+    try{ await caches.delete('barakhari-asr-v1'); }catch(e){}       // the old 340 MB listener
+    // the files sit next to the page on the website; the Android app does not carry them, so it downloads them from the website
+    for(const dir of ['models/tiny/', ASR.SITE]){ try{ const r = await fetch(dir + 'tinyasr.wasm', {method: 'HEAD'}); if(r.ok){ ASR.dir = dir; break; } }catch(e){} }
+    if(!ASR.dir) throw new Error('files');
+    let wasm = null;
+    try{ const rb = await (await asrCached(ASR.dir + 'tinyasr-relaxed.wasm')).arrayBuffer(); if(WebAssembly.validate(rb)) wasm = rb; }catch(e){}
+    if(!wasm) wasm = await (await asrCached(ASR.dir + 'tinyasr.wasm')).arrayBuffer();
     let got = 0; const blobs = [];
-    for(const p of man.parts) blobs.push(await asrCached(ASR.dir + p, n => { got += n; st(`👂 Getting the listener (once): ${Math.round(got / 2**20)} / ${Math.round(man.size / 2**20)} MB`); }));
-    const buf = await new Blob(blobs).arrayBuffer();
-    if(buf.byteLength !== man.size){ await caches.delete(ASR.CACHE); throw new Error('incomplete'); }
+    for(const f of ASR.FILES) blobs.push(await asrCached(ASR.dir + f, n => { got += n; st(`👂 Getting the listener (once): ${Math.round(got / 2**20)} / ${ASR.SIZE} MB`); }));
     st('👂 Starting the listener…');
-    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-    ASR.sess = await ort.InferenceSession.create(buf, {executionProviders: ['wasm']});
-    st('');
+    const model = await asrGunzip(blobs[0]), vad = await asrGunzip(blobs[1]);
+    const w = new Worker(URL.createObjectURL(new Blob([ASR_WORKER], {type: 'text/javascript'})));
+    await new Promise((ok, no) => {
+      w.onmessage = e => { if(e.data.type === 'ready') ok(); else no(new Error(e.data.text)); };
+      w.onerror = e => no(new Error(e.message || 'worker'));
+      w.postMessage({type: 'init', wasm, model, vad}, [wasm, model, vad]);
+    });
+    w.onmessage = e => { const r = ASR.wait[e.data.id]; if(r){ delete ASR.wait[e.data.id]; e.data.type === 'text' ? r.ok(e.data.text) : r.no(new Error(e.data.text)); } };
+    ASR.worker = w; st('');
   })().catch(e => { ASR.loading = null; st(''); if(rwEngine === 'device'){ $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'The listener could not be downloaded. Check the internet and press the mic to try again.'; } throw e; });
   return ASR.loading;
 }
@@ -2499,40 +2526,14 @@ async function asrRecord(){
   const bs = oc.createBufferSource(); bs.buffer = b; bs.connect(oc.destination); bs.start();
   return (await oc.startRendering()).getChannelData(0);
 }
-function asrPrep(a){
+function asrPrep(a){       // a little silence around the read, and a steady loudness
   let peak = 0; for(const v of a) peak = Math.max(peak, Math.abs(v));
-  const th = peak * 0.08, win = 320; let s = 0, e = a.length;
-  const loud = i => { let m = 0; for(let j = i; j < Math.min(a.length, i + win); j++) m = Math.max(m, Math.abs(a[j])); return m > th; };
-  while(s < a.length && !loud(s)) s += win; while(e > s && !loud(e - win)) e -= win;
-  a = a.subarray(Math.max(0, s - 4800), Math.min(a.length, e + 4800));
-  const pad = 4800, x = new Float32Array(a.length + 2 * pad); x.set(a, pad);
-  for(let i = 0; i < x.length; i++) x[i] += (Math.random() - 0.5) * 2e-4;
-  let m = 0; for(const v of x) m += v; m /= x.length; let v2 = 0; for(const v of x) v2 += (v - m) ** 2; const sd = Math.sqrt(v2 / x.length + 1e-7);
-  for(let i = 0; i < x.length; i++) x[i] = (x[i] - m) / sd; return x;
+  const g = peak > 0 ? Math.min(8, 0.7 / peak) : 1, pad = 4800, x = new Float32Array(a.length + 2 * pad);
+  for(let i = 0; i < a.length; i++) x[i + pad] = a[i] * g; return x;
 }
-const asrLse = (a, b) => a === -Infinity ? b : b === -Infinity ? a : Math.max(a, b) + Math.log1p(Math.exp(-Math.abs(a - b)));
-function asrScore(lp, T, V, text){   // log P(text | sound) per letter, CTC forward algorithm (blank = [PAD])
-  const B = ASR.vocab['[PAD]'], lab = [...text.replace(/ /g, '|')].map(c => ASR.vocab[c] ?? ASR.vocab['[UNK]']);
-  const ext = [B]; for(const l of lab) ext.push(l, B);
-  const S = ext.length; let a = new Float64Array(S).fill(-Infinity); a[0] = lp[ext[0]]; if(S > 1) a[1] = lp[ext[1]];
-  for(let t = 1; t < T; t++){
-    const b = new Float64Array(S);
-    for(let s = 0; s < S; s++){ let v = a[s]; if(s > 0) v = asrLse(v, a[s - 1]); if(s > 1 && ext[s] !== B && ext[s] !== ext[s - 2]) v = asrLse(v, a[s - 2]); b[s] = v + lp[t * V + ext[s]]; }
-    a = b;
-  }
-  return asrLse(a[S - 1], S > 1 ? a[S - 2] : -Infinity) / Math.max(1, lab.length);
-}
-async function asrJudge(samples, want, others){
-  const x = asrPrep(samples), out = await ASR.sess.run({audio: new ort.Tensor('float32', x, [1, x.length])});
-  const [, T, V] = out.logp.dims, lp = out.logp.data, B = ASR.vocab['[PAD]'];
-  let heard = '', prev = -1;
-  for(let t = 0; t < T; t++){ let bi = 0, bv = -Infinity; for(let v = 0; v < V; v++){ const q = lp[t * V + v]; if(q > bv){ bv = q; bi = v; } } if(bi !== prev && bi !== B) heard += ASR.inv[bi]; prev = bi; }
-  heard = heard.replace(/\|/g, ' ').trim();
-  const sameAs = w => rwCanon(w) === rwCanon(want) || rwSkel(w) === rwSkel(want);
-  const wantS = asrScore(lp, T, V, want), heardS = heard ? asrScore(lp, T, V, heard) : -Infinity;
-  let best = want, bestS = wantS;
-  for(const w of others){ const sc = asrScore(lp, T, V, w); if(sc > bestS){ bestS = sc; best = w; } }
-  return {heard, ok: sameAs(best) && (wantS >= heardS - ASR.MARGIN || wantS > -1.5)};
+function asrRun(samples){
+  const x = asrPrep(samples), id = ++ASR.job;
+  return new Promise((ok, no) => { ASR.wait[id] = {ok, no}; ASR.worker.postMessage({type: 'run', id, x}, [x.buffer]); });
 }
 async function rwDeviceListen(){
   if(rwListening || rwLocked || !rwCur){ rwHold = false; rwMicIdle(); return; }
@@ -2544,10 +2545,9 @@ async function rwDeviceListen(){
     const samples = await asrRecord();
     if(!samples){ $('#rwState').textContent = ''; $('#rwMsg').className = 'msg bad'; $('#rwMsg').textContent = 'I did not hear anything. Hold the mic button, read the word, then let go.'; return; }
     $('#rwState').textContent = '👂 Checking…';
-    const others = [...new Set(WORDS.map(w => w.w))].filter(w => w !== rwCur.w);
-    const r = await asrJudge(samples, rwCur.w, others);
+    const heard = await asrRun(samples);
     $('#rwState').textContent = '';
-    rwCheck(r.heard, [], r.ok);
+    rwCheck(heard, []);
   }catch(e){
     $('#rwState').textContent = ''; $('#rwMsg').className = 'msg bad';
     $('#rwMsg').textContent = e && e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow the microphone for this site, then press the mic again.' : 'The listener could not hear the microphone.';
